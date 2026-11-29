@@ -564,26 +564,40 @@ router.get(
   asyncHandler(async (req, res) => {
     const { start } = dayRange(req.query.date as string | undefined);
 
-    // Look at ALL past orders (any status), not just Pending/Transfer ones, so we can
-    // tell whether a consignment number was later re-resolved under a newer entry.
-    const pastOrders = await prisma.order.findMany({
-      where: { date: { lt: start } },
-      include: { vendor: true, employee: { select: { id: true, name: true } }, booking: { select: { customerName: true, customerPhone: true, address: true, emirate: true, items: true, notes: true, vendorRef: true, codAmount: true, lat: true, lng: true } } },
+    // Speed fix (30 Nov 2026): this used to load EVERY past order with all its details on
+    // every call (bell, dashboard, orders page) — 3–30 s and growing. Same result, 3 small queries:
+    // 1) CNs that are Pending/Transfer on some past entry (the only possible carryovers).
+    const cands = await prisma.order.findMany({
+      where: { date: { lt: start }, status: { in: ["PENDING", "TRANSFER"] } },
+      select: { cnNo: true },
+    });
+    const cnList = [...new Set(cands.map((c) => c.cnNo))];
+    if (cnList.length === 0) return res.json({ orders: [] });
+
+    // 2) All past entries for those CNs (any status, light columns) so a CN later
+    //    re-resolved under a newer entry is dropped. Keep the most recent per (vendor, CN).
+    const lite = await prisma.order.findMany({
+      where: { date: { lt: start }, cnNo: { in: cnList } },
+      select: { id: true, vendorId: true, cnNo: true, status: true },
       orderBy: [{ date: "desc" }, { createdAt: "desc" }],
     });
-
-    // Dedupe by (vendor, CN No): keep only the most recent entry for each consignment.
-    // If that most recent entry is already Delivered/Cancelled, the consignment is
-    // resolved and must not show up as a stale carryover duplicate.
     const seenKeys = new Set<string>();
-    const orders = pastOrders.filter((o) => {
+    const keepIds: string[] = [];
+    for (const o of lite) {
       const key = `${o.vendorId}::${o.cnNo}`;
-      if (seenKeys.has(key)) return false;
+      if (seenKeys.has(key)) continue;
       seenKeys.add(key);
-      return o.status === "PENDING" || o.status === "TRANSFER";
-    });
+      if (o.status === "PENDING" || o.status === "TRANSFER") keepIds.push(o.id);
+    }
 
-    orders.sort((a, b) => a.date.getTime() - b.date.getTime());
+    // 3) Full details only for the carryovers themselves.
+    const orders = keepIds.length
+      ? await prisma.order.findMany({
+          where: { id: { in: keepIds } },
+          include: { vendor: true, employee: { select: { id: true, name: true } }, booking: { select: { customerName: true, customerPhone: true, address: true, emirate: true, items: true, notes: true, vendorRef: true, codAmount: true, lat: true, lng: true } } },
+          orderBy: [{ date: "asc" }, { createdAt: "asc" }],
+        })
+      : [];
 
     res.json({ orders: orders.map(withContact) });
   })
