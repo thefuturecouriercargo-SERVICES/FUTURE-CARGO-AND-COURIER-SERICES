@@ -81,8 +81,12 @@ router.post(
     const orderByCn = new Map<number, (typeof orders)[number]>();
     const dupCn = new Set<number>();
     for (const [cnNo, list] of allByCn) {
-      if (list.length > 1) dupCn.add(cnNo);
-      orderByCn.set(cnNo, list.find((o) => o.employee?.isAgent) ?? list[0]); // list is newest-first
+      const chosen = list.find((o) => o.employee?.isAgent) ?? list[0]; // list is newest-first
+      orderByCn.set(cnNo, chosen);
+      // Old CNs typed by hand on Daily Entry (no vendor booking, older than the chosen one)
+      // are ignored — only a real second order of the same CN is a duplicate.
+      const others = list.filter((o) => o !== chosen && !(!o.booking && o.date < chosen.date));
+      if (others.length) dupCn.add(cnNo);
     }
     // CNs still sitting in Awaiting Pickup (not yet in Daily Entry).
     const waiting = await prisma.booking.findMany({
