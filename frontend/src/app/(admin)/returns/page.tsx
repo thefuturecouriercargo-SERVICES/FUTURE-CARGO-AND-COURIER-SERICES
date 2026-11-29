@@ -3,7 +3,8 @@
 import Icon from "@/components/Icon";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { apiFetch } from "@/lib/api";
-import { fmtNumber, fmtDate, fmtDateTime } from "@/lib/format";
+import { fmtNumber, fmtDate, fmtDateTime, todayStr } from "@/lib/format";
+import { saveBlob, savePdf } from "@/lib/savePdf";
 import { confirmDialog } from "@/components/ui/Feedback";
 
 interface PickupOrder {
@@ -177,32 +178,138 @@ export default function ReturnsPage() {
         </select>
       </div>
 
-      <PickupBox key={tab} type={tab} list={tab === "CANCEL" ? cancel : pickup} onUndo={undo} />
+      <PickupBox key={tab} type={tab} list={tab === "CANCEL" ? cancel : pickup} onUndo={undo} who={who} />
     </section>
     </div>
   );
 }
 
-function PickupBox({ type, list, onUndo }: { type: PickupType; list?: PickupList; onUndo: (cn: string, type: PickupType) => void }) {
+function PickupBox({ type, list, onUndo, who }: { type: PickupType; list?: PickupList; onUndo: (cn: string, type: PickupType) => void; who: string }) {
   const [view, setView] = useState<"pending" | "received">("pending");
   const info = PICK_INFO[type];
   const pending = list?.pending ?? [];
   const received = list?.received ?? [];
   const total = pending.reduce((s, r) => s + r.order.total, 0);
 
-  function downloadCsv() {
-    const head = ["CN", info.on, "Order date", "Vendor", "Customer", "With", "Amount"];
-    const lines = pending.map((r) =>
-      [r.cn, fmtDate(r.on), fmtDate(r.order.date), r.order.vendor, r.order.customer ?? "", r.order.holder ?? "", r.order.total]
-        .map((v) => `"${String(v).replace(/"/g, '""')}"`)
-        .join(",")
-    );
-    const blob = new Blob([[head.join(","), ...lines].join("\n")], { type: "text/csv" });
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(blob);
-    a.download = `${type === "CANCEL" ? "cancelled" : "pickup"}-to-receive-${new Date().toISOString().slice(0, 10)}.csv`;
-    a.click();
-    URL.revokeObjectURL(a.href);
+  const [busy, setBusy] = useState(false);
+  const whoLabel = who === "ALL" ? "" : who === "AGENT" ? "AGENTS" : who === "DRIVERS" ? "DRIVERS" : who.toUpperCase();
+  const fileBase = `${type === "CANCEL" ? "cancelled" : "pickup"}-pending-to-receive-${todayStr()}${whoLabel ? `-${whoLabel.replace(/\s+/g, "_")}` : ""}`;
+  const title = `${type === "CANCEL" ? "CANCELLED (RTO)" : "PICKUP"} — PENDING TO RECEIVE`;
+  const head = ["CN", info.on.toUpperCase(), "ORDER DATE", "VENDOR", "CUSTOMER", "AMOUNT"];
+  const rowOf = (r: PickupPending): (string | number)[] => [r.cn, fmtDate(r.on), fmtDate(r.order.date), r.order.vendor, r.order.customer ?? "", r.order.total];
+  // One group per driver / agent — drivers first, then agents, each by name.
+  const groups = useMemo(() => {
+    const m = new Map<string, { name: string; isAgent: boolean; rows: PickupPending[] }>();
+    for (const r of pending) {
+      const name = r.order.holder ?? "NOT ASSIGNED";
+      const g = m.get(name) ?? { name, isAgent: r.order.isAgent, rows: [] };
+      g.rows.push(r);
+      m.set(name, g);
+    }
+    return [...m.values()].sort((x, y) => Number(x.isAgent) - Number(y.isAgent) || x.name.localeCompare(y.name));
+  }, [pending]);
+  const label = (g: { name: string; isAgent: boolean }) => `${g.name.toUpperCase()}${g.isAgent ? " (AGENT)" : ""}`;
+  const sumOf = (rows: PickupPending[]) => rows.reduce((s, r) => s + r.order.total, 0);
+
+  async function excel() {
+    setBusy(true);
+    try {
+      const ExcelJS = (await import("exceljs")).default;
+      const wb = new ExcelJS.Workbook();
+      const used = new Set<string>();
+      const sheet = (name: string, rows: PickupPending[], withCol: boolean) => {
+        let n = name.replace(/[\\/?*[\]:]/g, " ").slice(0, 31) || "SHEET";
+        while (used.has(n)) n = `${n.slice(0, 28)} ${used.size}`;
+        used.add(n);
+        const ws = wb.addWorksheet(n);
+        const cols = withCol ? [...head.slice(0, 5), "WITH", head[5]] : head;
+        const widths = withCol ? [10, 13, 13, 16, 22, 16, 10] : [10, 13, 13, 16, 22, 10];
+        ws.columns = cols.map((header, i) => ({ header, key: `c${i}`, width: widths[i] }));
+        for (const r of rows) {
+          const v = rowOf(r);
+          ws.addRow(withCol ? [...v.slice(0, 5), label({ name: r.order.holder ?? "NOT ASSIGNED", isAgent: r.order.isAgent }), v[5]] : v);
+        }
+        const h = ws.getRow(1);
+        h.font = { bold: true, color: { argb: "FFFFFFFF" } };
+        h.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FF141F33" } };
+        ws.views = [{ state: "frozen", ySplit: 1 }];
+        ws.autoFilter = { from: { row: 1, column: 1 }, to: { row: 1, column: cols.length } };
+        ws.getColumn(cols.length).numFmt = "#,##0";
+        const tot: (string | number)[] = new Array(cols.length).fill("");
+        tot[0] = "TOTAL";
+        tot[1] = rows.length;
+        tot[cols.length - 1] = sumOf(rows);
+        ws.addRow(tot).font = { bold: true };
+      };
+      if (groups.length > 1) sheet("ALL", groups.flatMap((g) => g.rows), true);
+      for (const g of groups) sheet(label(g), g.rows, false);
+      const buf = await wb.xlsx.writeBuffer();
+      await saveBlob(new Blob([buf], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" }), `${fileBase}.xlsx`);
+    } catch (e) {
+      alert(`Could not make the Excel file: ${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function pdf() {
+    setBusy(true);
+    try {
+      const [{ jsPDF }, autoTableMod] = await Promise.all([import("jspdf"), import("jspdf-autotable")]);
+      const autoTable = autoTableMod.default;
+      const doc = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4" });
+      const W = doc.internal.pageSize.getWidth();
+      const H = doc.internal.pageSize.getHeight();
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(14);
+      doc.text(title, 10, 13);
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(9.5);
+      doc.text(`${fmtDate(todayStr())}   ·   ${whoLabel ? `${whoLabel}   ·   ` : ""}${pending.length} CNs   ·   AED ${fmtNumber(total)}`, 10, 19);
+      doc.text("The Future Courier Service L.L.C", W - 10, 13, { align: "right" });
+      const style = {
+        theme: "grid" as const,
+        headStyles: { fillColor: [20, 31, 51] as [number, number, number], textColor: 255 },
+        footStyles: { fillColor: [240, 236, 224] as [number, number, number], textColor: 20, fontStyle: "bold" as const },
+      };
+      // Summary: count and amount per driver / agent.
+      autoTable(doc, {
+        ...style,
+        startY: 24,
+        margin: { left: 8, right: 8 },
+        head: [["WITH", "CNS", "AMOUNT"]],
+        body: groups.map((g) => [label(g), String(g.rows.length), fmtNumber(sumOf(g.rows))]),
+        foot: [["TOTAL", String(pending.length), fmtNumber(total)]],
+        styles: { fontSize: 8.5, cellPadding: 1.5, lineColor: 140, lineWidth: 0.15 },
+        columnStyles: { 1: { halign: "center", cellWidth: 20 }, 2: { halign: "right", cellWidth: 30 } },
+      });
+      // Then one section per driver / agent.
+      for (const g of groups) {
+        let y = (doc as unknown as { lastAutoTable: { finalY: number } }).lastAutoTable.finalY + 9;
+        if (y > H - 40) {
+          doc.addPage();
+          y = 15;
+        }
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(11);
+        doc.text(`${label(g)}   ·   ${g.rows.length} CNs   ·   AED ${fmtNumber(sumOf(g.rows))}`, 8, y);
+        autoTable(doc, {
+          ...style,
+          startY: y + 2.5,
+          margin: { left: 8, right: 8 },
+          head: [head],
+          body: g.rows.map((r) => rowOf(r).map((v, i) => (i === 5 ? fmtNumber(Number(v)) : String(v)))),
+          foot: [["TOTAL", String(g.rows.length), "", "", "", fmtNumber(sumOf(g.rows))]],
+          styles: { fontSize: 8, cellPadding: 1.4, overflow: "linebreak", lineColor: 140, lineWidth: 0.15 },
+          columnStyles: { 0: { cellWidth: 16, fontStyle: "bold" }, 5: { halign: "right", cellWidth: 20 } },
+        });
+      }
+      await savePdf(doc, `${fileBase}.pdf`);
+    } catch (e) {
+      alert(`Could not make the PDF: ${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      setBusy(false);
+    }
   }
 
   return (
@@ -214,9 +321,19 @@ function PickupBox({ type, list, onUndo }: { type: PickupType; list?: PickupList
           </h3>
         </div>
         {view === "pending" && pending.length > 0 && (
-          <button onClick={downloadCsv} className="rounded border border-line bg-white px-2 py-1 font-mono text-[10px] uppercase tracking-wide text-navy">
-            <Icon name="download" size={12} className="mr-1 inline-block align-[-2px]" />CSV
-          </button>
+          <div className="flex gap-2">
+            {(["Excel", "PDF"] as const).map((k) => (
+              <button
+                key={k}
+                onClick={k === "Excel" ? excel : pdf}
+                disabled={busy}
+                className="rounded border border-navy bg-white px-3 py-1 font-mono text-[11px] font-bold uppercase text-navy disabled:opacity-40"
+              >
+                <Icon name="download" size={12} className="mr-1 inline-block align-[-2px]" />
+                {k}
+              </button>
+            ))}
+          </div>
         )}
       </div>
       <div className="mb-2 flex flex-wrap gap-1">
