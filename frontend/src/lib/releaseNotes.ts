@@ -6,10 +6,9 @@
  * items per list. Leave a list empty to show only "bugs cleared".
  */
 export const RELEASE_NOTES = {
-  driver: [],
+  driver: ["PICKUPS & CANCELS STARTS FRESH FROM 4 DEC"],
   admin: [
-    "NEW DAILY REMINDER: SHARE YESTERDAY'S BANK STATEMENT",
-    "SHOWS IN THE BELL FROM 12 MIDNIGHT",
-    "CLEARS BY ITSELF WHEN THE STATEMENT IS UPLOADED",
+    "CANCEL & PICKUP PAGE STARTS FRESH FROM 4 DEC",
+    "ALL HISTORY UP TO 3 DEC CLEARED",
   ],
 };

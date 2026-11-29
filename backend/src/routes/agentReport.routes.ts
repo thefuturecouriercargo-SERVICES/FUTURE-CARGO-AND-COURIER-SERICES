@@ -579,9 +579,9 @@ router.get(
  *  - PICKUP: a pickup delivery (label says PICKUP — the agent collects from the customer) that the
  *    agent's Excel or payment PDF shows done → the collected parcel comes back to us.
  * Admin scans the CN when it's back; the server works out which list it belongs to.
- * Counting from PICKUP_START.
+ * Counting from PICKUP_START — history up to 3 Dec 2026 cleared at the owner's request (fresh start 4 Dec).
  */
-const PICKUP_START = "2026-11-04";
+const PICKUP_START = "2026-12-04";
 const PICKUP_RE = /\b(pick\s*-?\s*up|p\/u|collect(ion)?\s+from\s+customer|reverse\s+pick)/i; // same as frontend lib/notes
 const isPickupBooking = (b: { notes: string | null; items: string | null } | null | undefined) =>
   Boolean(b && (PICKUP_RE.test(b.notes ?? "") || /^\s*pick\s*-?\s*up\b/i.test(b.items ?? "")));
