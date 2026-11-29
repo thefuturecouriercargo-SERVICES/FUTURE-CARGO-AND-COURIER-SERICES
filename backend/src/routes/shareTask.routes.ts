@@ -14,11 +14,13 @@ import { outsideAreaOf } from "../lib/deliveryCharge";
  *    as soon as anything was scanned to an agent that day.
  *  - DAILY_REPORT: the dashboard's WhatsApp daily report (covers 10 AM–12 midnight) —
  *    shows from 12 midnight for the day just ended, until shared or marked done.
+ *  - BANK_STATEMENT: the daily bank statement — from 12 midnight for the day just ended;
+ *    clears by itself once a statement is uploaded on Bank Receipts that day (or marked done).
  */
 const router = Router();
 router.use(authenticate);
 
-const TASKS = ["OUTSIDE_COUNTS", "DAILY_REPORT", "AGENT_EXCEL"] as const;
+const TASKS = ["OUTSIDE_COUNTS", "DAILY_REPORT", "AGENT_EXCEL", "BANK_STATEMENT"] as const;
 type Task = (typeof TASKS)[number];
 
 
@@ -82,6 +84,11 @@ router.get(
         due.push({ task: "AGENT_EXCEL", day: today, title: `Share ${a.names.join(", ") || "agent"} scanned Excel`, sub: `${a.count} CN${a.count > 1 ? "s" : ""} scanned to the agent today`, href: "/assign", count: a.count });
     }
     if (!isDone(yesterday, "DAILY_REPORT")) due.push({ task: "DAILY_REPORT", day: yesterday, title: "Share yesterday's daily report", sub: "10 AM–12 midnight report to the employee group", href: `/dashboard?date=${yesterday}` });
+    if (!isDone(yesterday, "BANK_STATEMENT")) {
+      // A statement uploaded since 12 midnight counts as shared.
+      const uploaded = await prisma.bankStatement.count({ where: { createdAt: { gte: dubaiDay(today).start }, state: { not: "FAILED" } } });
+      if (!uploaded) due.push({ task: "BANK_STATEMENT", day: yesterday, title: "Share yesterday's bank statement", sub: "Upload it on Bank Receipts to check driver payments", href: "/bank-receipts" });
+    }
     res.json({ due });
   })
 );

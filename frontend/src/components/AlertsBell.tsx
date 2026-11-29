@@ -49,9 +49,9 @@ function chime() {
   }
 }
 
-/** Daily sharing job the office must not forget (outside counts, daily report, agent Excel). */
+/** Daily sharing job the office must not forget (outside counts, daily report, agent Excel, bank statement). */
 interface ShareTask {
-  task: "OUTSIDE_COUNTS" | "DAILY_REPORT" | "AGENT_EXCEL";
+  task: "OUTSIDE_COUNTS" | "DAILY_REPORT" | "AGENT_EXCEL" | "BANK_STATEMENT";
   day: string;
   title: string;
   sub: string;

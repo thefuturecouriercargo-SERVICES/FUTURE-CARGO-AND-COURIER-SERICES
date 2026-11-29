@@ -6,9 +6,10 @@
  * items per list. Leave a list empty to show only "bugs cleared".
  */
 export const RELEASE_NOTES = {
-  driver: [
-    "BY AREA: SAME AREA NOW SHOWS IN ONE CARD ONLY",
-    "NO MORE DOUBLE AL MUROOR / KHALIFA CITY CARDS",
+  driver: [],
+  admin: [
+    "NEW DAILY REMINDER: SHARE YESTERDAY'S BANK STATEMENT",
+    "SHOWS IN THE BELL FROM 12 MIDNIGHT",
+    "CLEARS BY ITSELF WHEN THE STATEMENT IS UPLOADED",
   ],
-  admin: [],
 };

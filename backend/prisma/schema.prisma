@@ -702,7 +702,7 @@ model KmPhoto {
 model ShareTaskDone {
   id         String   @id @default(cuid())
   day        String   // "YYYY-MM-DD" (Dubai)
-  task       String   // OUTSIDE_COUNTS | DAILY_REPORT | AGENT_EXCEL
+  task       String   // OUTSIDE_COUNTS | DAILY_REPORT | AGENT_EXCEL | BANK_STATEMENT
   doneById   String
   doneByName String
   how        String   @default("MANUAL") // MANUAL | AUTO (shared from the app)

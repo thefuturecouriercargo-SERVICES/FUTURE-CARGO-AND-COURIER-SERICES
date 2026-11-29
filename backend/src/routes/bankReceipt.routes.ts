@@ -599,6 +599,7 @@ router.post(
     if (!process.env.ANTHROPIC_API_KEY) throw new ApiError(503, "Statement reader is not set up (ANTHROPIC_API_KEY missing)");
     const user = await prisma.user.findUnique({ where: { id: req.user!.sub }, select: { name: true } });
     const st = await prisma.bankStatement.create({ data: { fileName: body.fileName, uploadedBy: user?.name ?? null, credits: [], state: "READING" } });
+    emitGlobal("sharetask:changed", { task: "BANK_STATEMENT" }); // clears the daily bank statement reminder
     const userId = req.user!.sub;
     // Reading a statement can take a minute — done in the background; the page polls GET /.
     void (async () => {
