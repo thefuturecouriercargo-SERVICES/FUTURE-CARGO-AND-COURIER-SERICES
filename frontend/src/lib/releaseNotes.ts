@@ -6,9 +6,10 @@
  * items per list. Leave a list empty to show only "bugs cleared".
  */
 export const RELEASE_NOTES = {
-  driver: ["PICKUPS & CANCELS STARTS FRESH FROM 4 DEC"],
+  driver: [],
   admin: [
-    "CANCEL & PICKUP PAGE STARTS FRESH FROM 4 DEC",
-    "ALL HISTORY UP TO 3 DEC CLEARED",
+    "CANCEL & PICKUP: TAP CANCELLED OR PICKUP TO SWITCH",
+    "ONLY ONE LIST ON SCREEN AT A TIME",
+    "SCANNING A CN OPENS ITS OWN LIST",
   ],
 };

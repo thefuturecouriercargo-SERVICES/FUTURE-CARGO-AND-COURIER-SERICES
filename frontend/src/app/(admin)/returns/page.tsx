@@ -65,6 +65,7 @@ export default function ReturnsPage() {
     inputRef.current?.focus();
   }, []);
   const [who, setWho] = useState("ALL");
+  const [tab, setTab] = useState<PickupType>("CANCEL");
 
   async function receive(raw: string) {
     const cn = raw.replace(/\D/g, "");
@@ -77,6 +78,7 @@ export default function ReturnsPage() {
         ok: true,
         text: `✓ CN ${r.cn} received back — ${r.type === "CANCEL" ? "CANCELLED" : "PICKUP"}${r.order ? ` · ${r.order.vendor}${r.order.customer ? " · " + r.order.customer : ""}` : ""}`,
       });
+      setTab(r.type);
       load();
     } catch (e) {
       setMsg({ ok: false, text: e instanceof Error ? e.message : "Could not mark received" });
@@ -114,17 +116,23 @@ export default function ReturnsPage() {
       <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-brass">Operations</p>
       <h1 className="mb-1 font-display text-[26px] font-semibold tracking-tight text-navy md:text-[32px]">Cancel &amp; Pickup</h1>
 
-      <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-        {[
-          ["Cancelled — to receive", nCancel, "text-cancelled"],
-          ["Pickup — to receive", nPickup, "text-navy"],
-          ["Cancelled — received", cancel?.received.length ?? 0, "text-delivered"],
-          ["Pickup — received", pickup?.received.length ?? 0, "text-delivered"],
-        ].map(([l, n, c]) => (
-          <div key={l as string} className="border border-line bg-white p-3">
-            <p className="font-mono text-[10px] uppercase tracking-wide text-ink-soft">{l}</p>
-            <p className={`font-display text-2xl font-semibold ${c}`}>{n as number}</p>
-          </div>
+      <div className="mb-4 grid grid-cols-2 gap-2">
+        {(
+          [
+            ["CANCEL", "Cancelled", nCancel, cancel?.received.length ?? 0],
+            ["PICKUP", "Pickup", nPickup, pickup?.received.length ?? 0],
+          ] as const
+        ).map(([k, l, n, got]) => (
+          <button
+            key={k}
+            type="button"
+            onClick={() => setTab(k)}
+            className={`border p-3 text-left transition ${tab === k ? "border-navy bg-navy text-paper" : "border-line bg-white text-navy"}`}
+          >
+            <p className={`font-mono text-[10px] uppercase tracking-wide ${tab === k ? "text-paper/70" : "text-ink-soft"}`}>{l} — to receive</p>
+            <p className={`font-display text-2xl font-semibold ${tab === k ? "text-brass-light" : k === "CANCEL" ? "text-cancelled" : "text-navy"}`}>{n}</p>
+            <p className={`font-mono text-[10px] uppercase ${tab === k ? "text-paper/70" : "text-ink-soft"}`}>Received {got}</p>
+          </button>
         ))}
       </div>
 
@@ -169,10 +177,7 @@ export default function ReturnsPage() {
         </select>
       </div>
 
-      <div className="grid gap-3 xl:grid-cols-2">
-        <PickupBox type="CANCEL" list={cancel} onUndo={undo} />
-        <PickupBox type="PICKUP" list={pickup} onUndo={undo} />
-      </div>
+      <PickupBox key={tab} type={tab} list={tab === "CANCEL" ? cancel : pickup} onUndo={undo} />
     </section>
     </div>
   );
@@ -205,10 +210,8 @@ function PickupBox({ type, list, onUndo }: { type: PickupType; list?: PickupList
       <div className="mb-2 flex flex-wrap items-end justify-between gap-2">
         <div>
           <h3 className={`font-display text-base font-semibold ${type === "CANCEL" ? "text-cancelled" : "text-navy"}`}>
-            {type === "PICKUP" ? "⇄ " : ""}
             {info.title}
           </h3>
-          <p className="text-[11px] text-ink-soft">{info.note}</p>
         </div>
         {view === "pending" && pending.length > 0 && (
           <button onClick={downloadCsv} className="rounded border border-line bg-white px-2 py-1 font-mono text-[10px] uppercase tracking-wide text-navy">
