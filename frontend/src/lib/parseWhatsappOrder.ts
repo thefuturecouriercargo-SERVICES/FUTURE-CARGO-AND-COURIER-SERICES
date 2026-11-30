@@ -260,7 +260,20 @@ export function parseWhatsappOrder(raw: string): ParsedOrder {
     pendingItem = null;
   };
 
-  for (const rawLine of rawLines) {
+  // The order's stated total ("120 AED", "Total: 120"), read up front — a number bigger than it
+  // can't be an item's price (e.g. a flat No. "Ss Lootah 305" in an AED 120 order).
+  const statedTotal = (() => {
+    for (const r of rawLines) {
+      const t = tidy(r);
+      const m =
+        t.match(/^(?:(?:aed|dhs?)\s*(\d[\d,]*(?:\.\d+)?)|(\d[\d,]*(?:\.\d+)?)\s*(?:aed|dhs?|dirhams?))\s*$/i) ??
+        t.match(/^(?:grand\s+)?total\s*(?:amount)?\s*[:\-=]?\s*(?:aed|dhs?)?\s*(\d[\d,]*(?:\.\d+)?)/i);
+      if (m) return num(m[1] ?? m[2]);
+    }
+    return undefined;
+  })();
+
+  for (const [ri, rawLine] of rawLines.entries()) {
     const isProductBullet = /^\s*(?:🔹|🔸|▪️|▫️|•|◾|➤|👉)/u.test(rawLine);
     let line = tidy(rawLine);
     if (!line) continue;
@@ -488,6 +501,24 @@ export function parseWhatsappOrder(raw: string): ParsedOrder {
 
     // --- Manual item lines in any common style ("Akoya 2pc-AED 80", "2 Akoya 80aed", "Akoya x2", …)
     // A list number ("1.", "2)") in front is not a quantity.
+    // "Ss Lootah 305" sitting between address lines ("Near Day to Day" above, "Dubai" below), with a
+    // number bigger than the order's total, is a building + flat/room No. — not a product's price.
+    const bldg = line.match(/^[a-z][a-z\s'’.&-]{1,40}?\s+(\d{1,5})[a-z]?$/i);
+    if (bldg && statedTotal !== undefined && Number(bldg[1]) > statedTotal && !isKnownProduct(line.replace(/\s+\d+[a-z]?$/i, "")) && !PHONE_RE.test(line)) {
+      const near = (step: number) => {
+        for (let k = ri + step; k >= 0 && k < rawLines.length; k += step) {
+          const t = tidy(rawLines[k]);
+          if (t) return t;
+        }
+        return "";
+      };
+      const addrLike = (t: string) => !!t && !PHONE_RE.test(t) && (ADDRESS_WORDS.test(t) || !!detectEmirate(t) || isKnownArea(t));
+      if (addrLike(near(-1)) && addrLike(near(1))) {
+        leftovers.push({ t: line, i: li });
+        continue;
+      }
+    }
+
     const lineBeforeNumber = line;
     line = line.replace(/^\d{1,2}\s*[.)]\s*(?=[a-z])/i, "");
     if (!PHONE_RE.test(line) && !ADDRESS_WORDS.test(line) && !(detectEmirate(line) && !/\d/.test(line))) {
