@@ -7,6 +7,7 @@ import { Booking, BookingInput, EMIRATES, Vendor } from "@/types";
 import { EW_AGENTS, NO_AGENT, PICKUP_RE } from "@/lib/notes";
 import Icon from "@/components/Icon";
 import { emirateWarning } from "@/lib/areas";
+import { moveAddressOutOfItems } from "@/lib/parseWhatsappOrder";
 
 /**
  * Bulk entry from photos of handwritten order slips (e.g. a vendor that only
@@ -183,9 +184,10 @@ export default function PhotoBulkEntry({
           vendorRef: o.vendorRef ?? "",
           customerName: name || `${vName || "Vendor"} customer${o.vendorRef ? ` · ${o.vendorRef}` : ""}`,
           customerPhone: o.customerPhone ?? "",
-          address: o.address ?? "",
+          // the item box never keeps an address part
+          address: moveAddressOutOfItems(o.items, o.address).address,
           emirate: o.emirate ?? "",
-          items: o.items ?? "",
+          items: moveAddressOutOfItems(o.items, o.address).items,
           codAmount: o.codAmount === null || o.codAmount === undefined ? "" : String(o.codAmount),
           agent,
           notes: o.notes ?? "",

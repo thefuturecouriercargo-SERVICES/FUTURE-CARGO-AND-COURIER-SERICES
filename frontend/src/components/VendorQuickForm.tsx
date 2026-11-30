@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import CustomerRiskBadge from "@/components/CustomerRiskBadge";
 import { Booking, BookingInput, EMIRATES } from "@/types";
-import { parseWhatsappOrder, ParsedOrder } from "@/lib/parseWhatsappOrder";
+import { parseWhatsappOrder, ParsedOrder, moveAddressOutOfItems } from "@/lib/parseWhatsappOrder";
 import { emirateWarning } from "@/lib/areas";
 import { apiFetch, ApiClientError } from "@/lib/api";
 import { ESCALO_PRODUCTS, INSPIRED_PRODUCTS } from "@/lib/products";
@@ -128,6 +128,10 @@ export default function VendorQuickForm({
       );
       if (run !== aiRun.current || !res.order) return;
       const a = res.order;
+      // the item box never keeps an address part
+      const fixed = moveAddressOutOfItems(a.items, a.address);
+      a.items = fixed.items || null;
+      a.address = fixed.address || null;
       setForm((cur) => {
         const out = { ...cur };
         const put = (k: keyof FormState, v: string | null | undefined) => {

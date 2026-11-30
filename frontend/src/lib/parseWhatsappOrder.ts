@@ -109,6 +109,35 @@ const SIZE_RE = /\b\d+(?:\.\d+)?\s*(?:ml|m\.l|ltr|l|g|gm|gms|grams?|kg|oz|cm|mm|
 const ADDRESS_WORDS = /\b(dip|dic|dso|jafza|dafza|impz|tecom|dmcc|jvt|jvc|jlt|jbr|difc|street|st\.|st|road|rd|industrial|ind\.?|building|bldg|villa|flat|floor|room|corridor|hallway|lobby|wing|level|mezzanine|basement|entrance|door|near|tower|apartment|apt|block|plot|area|makani|behind|opposite|opp|office|shop|unit|suite|warehouse|store|house|home|gate|cluster|plaza|residence|residency|compound|mall|camp|hotel|school|hospital|clinic|masjid|mosque|signal|roundabout|parking|po\s*box|cent(?:er|re)|business\s+(?:cent(?:er|re)|bay|park)|show\s*-?room|shoroom|metro|station|market|souq|supermarket|hypermarket|pharmacy|bank|restaurant|cafe|cafeteria|stadium|college|university|academy|garage|workshop|labou?r|factory|nissan|toyota|lulu|carrefour|emirates\s*nbd|adcb)\b/i;
 
 /** "2 × Akoya (AED 80)" — the label and order details read this back with splitItems(). */
+/** True when an item name is really an address part (and not one of the vendors' products). */
+export function looksLikeAddress(name: string): boolean {
+  const n = name.replace(/\s+/g, " ").trim();
+  if (!n || isKnownProduct(n)) return false;
+  return ADDRESS_WORDS.test(n) || !!detectEmirate(n) || PHONE_RE.test(n) || (isKnownArea(n) && !/^[a-z]+$/i.test(n));
+}
+
+/**
+ * For the AI / photo results: take any address-looking piece out of the items text and add it to
+ * the address (if the address doesn't already have it).
+ */
+export function moveAddressOutOfItems(items: string | null | undefined, address: string | null | undefined): { items: string; address: string } {
+  const list = (items ?? "").trim();
+  let addr = (address ?? "").trim();
+  if (!list) return { items: "", address: addr };
+  const parts = /×/.test(list) ? list.split(/\s*,\s*(?=\d+\s*×)/) : list.split(/\s*,\s*/);
+  const keep: string[] = [];
+  for (const part of parts) {
+    const name = part.replace(/^\d+\s*×\s*/, "").replace(/\s*\(AED [\d,.]+\)\s*$/i, "").trim();
+    if (name && looksLikeAddress(name)) {
+      const words = name.toLowerCase().match(/[a-z0-9]{3,}/g) ?? [];
+      const have = addr.toLowerCase();
+      const covered = words.length ? words.filter((w) => have.includes(w)).length / words.length : 1;
+      if (covered < 0.7) addr = addr ? `${addr}, ${name}` : name;
+    } else keep.push(part);
+  }
+  return { items: keep.join(", "), address: addr };
+}
+
 export function fmtItem(qty: number, name: string, price?: number): string {
   return `${qty} × ${name}${price !== undefined && price > 0 ? ` (AED ${price})` : ""}`;
 }
@@ -644,6 +673,22 @@ export function parseWhatsappOrder(raw: string): ParsedOrder {
       itemLi.splice(k, 1);
       break;
     }
+  }
+
+  // Last guard: an "item" that reads like an address (street, building, area, emirate, phone)
+  // and isn't one of the vendors' products goes back to the address — the item box never keeps it.
+  for (let k = items.length - 1; k >= 0; k--) {
+    if (/^▸/.test(items[k])) continue;
+    const m = items[k].match(/^\d+\s*×\s*(.*?)(?:\s*\(AED ([\d,.]+)\))?$/);
+    if (!m || !looksLikeAddress(m[1])) continue;
+    addressParts.splice(Math.min(addressParts.length, addressParts.length), 0, m[1].trim());
+    if (m[2]) {
+      const v = num(m[2]);
+      const at = itemPrices.indexOf(v as number);
+      if (at >= 0) itemPrices.splice(at, 1);
+    }
+    items.splice(k, 1);
+    itemLi.splice(k, 1);
   }
 
   if (addressParts.length) out.address = tidyAddress(addressParts);

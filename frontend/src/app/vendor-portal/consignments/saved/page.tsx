@@ -149,7 +149,7 @@ function Saved() {
           <Link href="/vendor-portal/consignments" aria-label="Back to new consignment" className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-[#131927] text-[#F2F4F8]">
             <Ico d="M15 18l-6-6 6-6" s={18} />
           </Link>
-          <h1 className="flex-1 text-[18px] font-semibold text-[#F2F4F8]">Saved consignments</h1>
+          <h1 className="flex-1 text-[18px] font-semibold text-[#F2F4F8]">Saved</h1>
           <span className="text-[12px] font-bold text-[#D9B55A]">{shown.length}</span>
         </div>
 

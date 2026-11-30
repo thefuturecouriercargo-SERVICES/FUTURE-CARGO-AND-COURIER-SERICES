@@ -49,7 +49,7 @@ export default function VendorNav({ inFlow = false, side = false }: { inFlow?: b
           </svg>
           New consignment
         </Link>
-        {[...tabs, { href: "/vendor-portal/consignments/saved", label: "Saved consignments", icon: "orders" }].map((t) => {
+        {[...tabs, { href: "/vendor-portal/consignments/saved", label: "Saved", icon: "orders" }].map((t) => {
           const active = path === t.href;
           return (
             <Link

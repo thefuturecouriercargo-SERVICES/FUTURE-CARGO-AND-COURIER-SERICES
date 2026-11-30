@@ -3,7 +3,7 @@
 import { FormEvent, useEffect, useRef, useState } from "react";
 import CustomerRiskBadge from "@/components/CustomerRiskBadge";
 import { Booking, BookingInput, EMIRATES, Vendor } from "@/types";
-import { parseWhatsappOrder } from "@/lib/parseWhatsappOrder";
+import { parseWhatsappOrder, moveAddressOutOfItems } from "@/lib/parseWhatsappOrder";
 import { emirateWarning } from "@/lib/areas";
 import { apiFetch, ApiClientError } from "@/lib/api";
 import { ESCALO_PRODUCTS, INSPIRED_PRODUCTS } from "@/lib/products";
@@ -88,6 +88,11 @@ export default function BookingForm({ editing, vendors, onSubmit, onCancelEdit }
       if (run !== aiRun.current) return; // order already saved / new message pasted
       const a = res.order;
       if (!a) throw new Error("no result");
+      { // the item box never keeps an address part
+        const fixed = moveAddressOutOfItems(a.items, a.address);
+        a.items = fixed.items || null;
+        a.address = fixed.address || null;
+      }
       const changed: string[] = [];
       setForm((cur) => {
         const out = { ...cur };
