@@ -36,8 +36,9 @@ function Daily() {
 
   return (
     <div className="mx-auto max-w-xl">
-      <h1 className="vp-in text-[20px] font-semibold text-[#F2F4F8]">Daily</h1>
-      <div className="vp-in mt-4" style={{ animationDelay: ".05s" }}>
+      <div className="vp-sticky">
+      <h1 className="text-[20px] font-semibold text-[#F2F4F8]">Daily</h1>
+      <div className="mt-4">
         <DateSwitch
           date={date}
           onChange={(d) => {
@@ -48,11 +49,9 @@ function Daily() {
         />
       </div>
 
-      {!data ? (
-        <p className="mt-4 text-sm text-[#8B93A7]">Loading…</p>
-      ) : (
+      {data && (
         <>
-          <section className="vp-in mt-3 grid grid-cols-3 rounded-[14px] bg-[#131927] py-3" style={{ animationDelay: ".1s" }}>
+          <section className="mt-3 grid grid-cols-3 rounded-[14px] bg-[#131927] py-3">
             <div className="px-3.5">
               <div className="text-[10px] text-[#8B93A7]">Total amount</div>
               <div className="mt-1 text-[16px] font-semibold tabular-nums text-[#F2F4F8]">{fmtNumber(total)}</div>
@@ -71,8 +70,15 @@ function Daily() {
             <span className="text-[13px] font-semibold text-[#F2F4F8]">{items.length} new entries</span>
             <span className="text-[10px] text-[#8B93A7]">Entered on this date</span>
           </div>
+        </>
+      )}
+      </div>
 
-          <div className="mt-2.5 space-y-2">
+      {!data ? (
+        <p className="mt-2 text-sm text-[#8B93A7]">Loading…</p>
+      ) : (
+        <>
+          <div className="space-y-2">
             {items.length === 0 && <p className="py-8 text-center text-sm text-[#8B93A7]">No entries on this day.</p>}
             {items.map((it, i) => (
               <VendorOrderCard

@@ -38,7 +38,8 @@ function Orders() {
 
   return (
     <div className="mx-auto max-w-xl">
-      <h1 className="vp-in text-[20px] font-semibold text-[#F2F4F8]">Orders</h1>
+      <div className="vp-sticky">
+      <h1 className="text-[20px] font-semibold text-[#F2F4F8]">Orders</h1>
       <div role="tablist" className="relative mt-4 grid grid-cols-3 rounded-xl bg-[#131927] p-1">
         <span
           aria-hidden
@@ -62,8 +63,9 @@ function Orders() {
           </button>
         ))}
       </div>
+      </div>
 
-      <div className="mt-3 space-y-2">
+      <div className="space-y-2">
         {!data && <p className="text-sm text-[#8B93A7]">Loading…</p>}
         {data && shown.length === 0 && <p className="py-8 text-center text-sm text-[#8B93A7]">No orders here today.</p>}
         {shown.map((it, i) => (

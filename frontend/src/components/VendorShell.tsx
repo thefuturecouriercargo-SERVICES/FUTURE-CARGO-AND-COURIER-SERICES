@@ -18,10 +18,14 @@ export default function VendorShell({ children }: { children: React.ReactNode })
   if (loading || !vendor) return <div className="theme-midnight flex min-h-screen items-center justify-center bg-paper text-ink-soft">Loading…</div>;
 
   return (
-    <div className="theme-midnight admin-shell min-h-screen bg-paper text-ink">
-      <VendorHeader name={vendor.name} onLogout={logout} />
-      <VendorNav />
-      <div className="mx-auto max-w-5xl p-4 md:p-8">{children}</div>
+    <div className="theme-midnight admin-shell vp-app fixed inset-0 flex flex-col bg-paper text-ink" style={{ paddingTop: "env(safe-area-inset-top)" }}>
+      <div className="shrink-0">
+        <VendorHeader name={vendor.name} onLogout={logout} />
+      </div>
+      <main className="vp-scroll min-h-0 flex-1 overflow-y-auto overscroll-none px-4 pb-6 pt-4 md:px-8">
+        <div className="mx-auto max-w-5xl">{children}</div>
+      </main>
+      <VendorNav inFlow />
     </div>
   );
 }

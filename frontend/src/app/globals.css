@@ -826,3 +826,12 @@ input[type="url"]::placeholder {
 @media (prefers-reduced-motion: reduce) {
   .vp-in, .vp-in-b, .vp-bump, .vp-br1, .vp-br2, .vp-br3, .vp-pulse { animation: none !important; }
 }
+
+/* Vendor portal app frame: no page bounce or pull-to-refresh, no text selection flashes */
+html:has(.vp-app), body:has(.vp-app) { overflow: hidden; overscroll-behavior: none; height: 100%; }
+.vp-scroll { -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.vp-scroll::-webkit-scrollbar { display: none; }
+.vp-app { -webkit-tap-highlight-color: transparent; }
+/* Page heading block that stays put while the list under it scrolls */
+.vp-sticky { position: sticky; top: 0; z-index: 10; margin: -1rem -1rem 0; padding: 1rem 1rem 0.75rem; background: rgb(var(--c-paper)); }
+@media (min-width: 768px) { .vp-sticky { margin: -1rem -2rem 0; padding-left: 2rem; padding-right: 2rem; } }

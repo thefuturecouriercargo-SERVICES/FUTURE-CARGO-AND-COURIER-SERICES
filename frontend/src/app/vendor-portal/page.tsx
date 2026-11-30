@@ -65,16 +65,18 @@ function Account() {
 
   return (
     <div className="mx-auto max-w-xl">
-      <h1 className="vp-in text-[20px] font-semibold text-[#F2F4F8]">Account</h1>
-      <div className="vp-in mt-4" style={{ animationDelay: ".05s" }}>
-        <DateSwitch date={date} onChange={setDate} />
+      <div className="vp-sticky">
+        <h1 className="text-[20px] font-semibold text-[#F2F4F8]">Account</h1>
+        <div className="mt-4">
+          <DateSwitch date={date} onChange={setDate} />
+        </div>
       </div>
 
       {!credit ? (
         <p className="mt-4 text-sm text-[#8B93A7]">Loading…</p>
       ) : (
         <>
-          <section className="vp-in mt-3 flex items-end justify-between rounded-2xl border-[1.5px] border-[#D9B55A] px-4 py-4" style={{ animationDelay: ".1s" }}>
+          <section className="vp-in flex items-end justify-between rounded-2xl border-[1.5px] border-[#D9B55A] px-4 py-4" style={{ animationDelay: ".1s" }}>
             <div>
               <div className="text-[11px] text-[#8B93A7]">Balance</div>
               <div className="mt-0.5 text-[26px] font-semibold tabular-nums" style={{ color: owed(credit.balance) }}>

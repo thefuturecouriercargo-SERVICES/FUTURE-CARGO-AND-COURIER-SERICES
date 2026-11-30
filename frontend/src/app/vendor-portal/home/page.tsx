@@ -165,7 +165,7 @@ function Home() {
     : [];
 
   return (
-    <div className="mx-auto max-w-xl">
+    <div className="relative mx-auto max-w-xl">
       <label className="vp-search vp-in flex h-[50px] items-center gap-2.5 rounded-[14px] border-[1.5px] border-[#D9B55A] bg-[#131927] px-4 text-[#D9B55A] transition">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
           <circle cx="11" cy="11" r="7" />
@@ -188,9 +188,9 @@ function Home() {
       </label>
 
       {q.trim().length >= 2 && (
-        <div className="mt-3 space-y-2">
-          {searching && <p className="text-sm text-[#8B93A7]">Searching…</p>}
-          {!searching && hits && hits.length === 0 && <p className="text-sm text-[#8B93A7]">Nothing found for “{q.trim()}”.</p>}
+        <div className="absolute inset-x-0 top-[58px] z-20 max-h-[62vh] space-y-2 overflow-y-auto overscroll-contain rounded-2xl border border-[#1F2636] bg-[#0F1420] p-2 shadow-2xl shadow-black/60">
+          {searching && <p className="p-2 text-sm text-[#8B93A7]">Searching…</p>}
+          {!searching && hits && hits.length === 0 && <p className="p-2 text-sm text-[#8B93A7]">Nothing found for “{q.trim()}”.</p>}
           {hits?.map((h, i) => (
             <VendorOrderCard key={h.key} item={h} open={openKey === h.key} onToggle={() => setOpenKey(openKey === h.key ? null : h.key)} vendorName={vendor?.name} delay={i * 0.04} />
           ))}

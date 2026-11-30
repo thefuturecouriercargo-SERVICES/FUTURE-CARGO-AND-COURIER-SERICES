@@ -21,7 +21,7 @@ const TABS = [
 ];
 
 /** Bottom bar on every vendor portal page: New consignment button + Home · Orders · Daily · Account. */
-export default function VendorNav() {
+export default function VendorNav({ inFlow = false }: { inFlow?: boolean }) {
   const path = usePathname();
   // Customer-link tab only for shops that have it (e.g. ZZAISHA), with the count of new requests.
   const [req, setReq] = useState<{ enabled: boolean; count: number }>({ enabled: false, count: 0 });
@@ -41,9 +41,9 @@ export default function VendorNav() {
 
   return (
     <>
-      {/* room at the bottom of every page so the fixed bar never covers content */}
-      <style>{`body{padding-bottom:calc(${onNew ? 80 : 150}px + env(safe-area-inset-bottom))}`}</style>
-      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[#1A2030] bg-[#0B0F19]/95 backdrop-blur" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
+      {/* pages outside the app frame: room at the bottom so the fixed bar never covers content */}
+      {!inFlow && <style>{`body{padding-bottom:calc(${onNew ? 80 : 150}px + env(safe-area-inset-bottom))}`}</style>}
+      <div className={`${inFlow ? "relative shrink-0" : "fixed inset-x-0 bottom-0"} z-30 border-t border-[#1A2030] bg-[#0B0F19]/95 backdrop-blur`} style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
         {!onNew && (
           <div className="mx-auto max-w-xl px-4 pt-3">
             <Link
