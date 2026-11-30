@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { apiFetch, vendorTabToken } from "@/lib/api";
-import { fmtNumber, fmtDateLong } from "@/lib/format";
+import { fmtNumber, fmtDateLong, fmtDateTime } from "@/lib/format";
 import { VendorAuthProvider, useVendorAuth } from "@/context/VendorAuthContext";
 import VendorShell from "@/components/VendorShell";
 import OrderDetails from "@/components/OrderDetails";
@@ -40,6 +40,7 @@ const Ico = ({ d, s = 14 }: { d: string; s?: number }) => (
   </svg>
 );
 const PRINT = "M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z";
+const COLS = "grid grid-cols-[36px_110px_minmax(0,1.6fr)_minmax(0,0.8fr)_100px_150px_120px_90px] items-center gap-3";
 const mini = "inline-flex h-[30px] items-center gap-1.5 rounded-[8px] border border-[#2A3245] px-2.5 text-[10px] font-semibold text-[#D9B55A]";
 function Saved() {
   const { vendor } = useVendorAuth();
@@ -234,6 +235,20 @@ function Saved() {
         <p className="py-10 text-center text-[12px] text-[#8B93A7]">{search ? `Nothing found for “${q.trim()}”.` : "No consignments here for this day."}</p>
       ) : (
         <div className="flex flex-col gap-2">
+          {/* Desktop column headings */}
+          <div className="hidden items-center gap-3 px-3.5 text-[9.5px] font-semibold tracking-wider text-[#6B7385] lg:flex">
+            <span className="w-[24px] shrink-0" />
+            <div className={`${COLS} flex-1`}>
+              <span>SL</span>
+              <span>CN NO.</span>
+              <span>Name / phone</span>
+              <span>Emirate</span>
+              <span className="text-right">Amount</span>
+              <span>Entered</span>
+              <span>Status</span>
+              <span>Label</span>
+            </div>
+          </div>
           {shown.map((b, i) => {
             const st = statusOf(b);
             const open = openId === b.id;
@@ -255,7 +270,25 @@ function Saved() {
                   >
                     <Ico d="M5 12l5 5 9-10" s={14} />
                   </button>
-                  <button type="button" onClick={() => setOpenId(open ? null : b.id)} className="min-w-0 flex-1 text-left">
+                  {/* Desktop: one row, fixed columns */}
+                  <button type="button" onClick={() => setOpenId(open ? null : b.id)} className={`${COLS} hidden min-w-0 flex-1 text-left text-[11.5px] text-[#F2F4F8] lg:grid`}>
+                    <span className="text-[#8B93A7]">{i + 1}</span>
+                    <span className="min-w-0">
+                      <b className="block font-semibold tracking-wider text-[#D9B55A]">{b.cnNo}</b>
+                      {isWeb(b) && b.vendorRef && <span className="block truncate text-[10px] text-[#7FA8F0]">#{b.vendorRef}</span>}
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block truncate font-medium">{b.customerName}</span>
+                      <span className="block truncate text-[10px] text-[#8B93A7]">{b.customerPhone}</span>
+                    </span>
+                    <span className="truncate">{b.emirate}</span>
+                    <span className="text-right font-semibold">AED {fmtNumber(b.codAmount)}</span>
+                    <span className="text-[10.5px] text-[#8B93A7]">{fmtDateTime(b.createdAt)}</span>
+                    <span className="text-[10.5px]" style={{ color: st.color }}>{st.label}</span>
+                    <span className={`text-[10.5px] ${b.labelPrintedAt ? "text-[#8B93A7]" : "text-[#D9B55A]"}`}>{b.labelPrintedAt ? "Printed" : "Not printed"}</span>
+                  </button>
+                  {/* Phone: card as before */}
+                  <button type="button" onClick={() => setOpenId(open ? null : b.id)} className="min-w-0 flex-1 text-left lg:hidden">
                     <span className="flex items-center justify-between gap-2">
                       <span className="truncate text-[12.5px] font-medium text-[#F2F4F8]">{b.customerName}</span>
                       <span className="shrink-0 text-[12.5px] font-semibold text-[#F2F4F8]">AED {fmtNumber(b.codAmount)}</span>

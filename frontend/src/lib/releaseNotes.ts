@@ -9,6 +9,7 @@ export const RELEASE_NOTES = {
   driver: [] as string[],
   admin: [] as string[],
   vendor: [
-    "SAVED CONSIGNMENTS: ONE ORDER PER ROW ON LAPTOP / DESKTOP",
+    "SAVED CONSIGNMENTS (LAPTOP): ONE ROW PER ORDER WITH COLUMNS",
+    "SL NO, CN, NAME + PHONE, EMIRATE, AMOUNT, ENTERED DATE, STATUS, LABEL",
   ],
 };
