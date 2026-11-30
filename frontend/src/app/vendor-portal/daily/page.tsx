@@ -6,28 +6,33 @@ import { fmtNumber } from "@/lib/format";
 import { VendorAuthProvider, useVendorAuth } from "@/context/VendorAuthContext";
 import VendorShell from "@/components/VendorShell";
 import { useLiveRefresh } from "@/lib/useLiveRefresh";
-import { DailyData, DateSwitch, VendorOrderCard, dayItems, dubaiToday } from "@/components/VendorCards";
+import { DateSwitch, VendorCardItem, VendorOrderCard, dubaiToday } from "@/components/VendorCards";
+
+interface NewEntriesData {
+  date: string;
+  entries: (VendorCardItem & { deliveryCharge: number })[];
+  summary: { entries: number; totalAmount: number; deliveryCharge: number };
+}
 
 /** Daily: every new entry of the chosen date, with total amount − DL charge = balance. */
 function Daily() {
   const { vendor } = useVendorAuth();
   const [date, setDate] = useState(dubaiToday());
-  const [data, setData] = useState<DailyData | null>(null);
+  const [data, setData] = useState<NewEntriesData | null>(null);
   const [flip, setFlip] = useState(0);
   const [openKey, setOpenKey] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    setData(await apiFetch<DailyData>("/vendor-portal/daily", { query: { date } }));
+    setData(await apiFetch<NewEntriesData>("/vendor-portal/new-entries", { query: { date } }));
   }, [date]);
   useLiveRefresh(load);
   useEffect(() => {
     if (vendor) load();
   }, [vendor, load]);
 
-  const items = data ? dayItems(data) : [];
-  const s = data?.summary;
-  const total = s?.codTotal ?? 0;
-  const dl = s?.deliveryCharge ?? 0;
+  const items = data?.entries ?? [];
+  const total = data?.summary.totalAmount ?? 0;
+  const dl = data?.summary.deliveryCharge ?? 0;
 
   return (
     <div className="mx-auto max-w-xl">

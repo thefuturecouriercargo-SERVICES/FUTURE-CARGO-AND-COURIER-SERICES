@@ -1,6 +1,6 @@
 import { isCnInt } from "../lib/cn";
 import { Router } from "express";
-import { correctEmirate } from "../lib/deliveryCharge";
+import { correctEmirate, chargeFor } from "../lib/deliveryCharge";
 import { prisma } from "../lib/prisma";
 import { asyncHandler } from "../utils/asyncHandler";
 import { authenticateVendor } from "../middleware/auth";
@@ -284,6 +284,83 @@ router.get(
         codTotal: notCancelled.reduce((s, o) => s + o.total, 0),
         deliveredAmount: delivered.reduce((s, o) => s + o.total, 0),
         deliveryCharge: notCancelled.reduce((s, o) => s + o.deliveryCharge, 0),
+      },
+    });
+  })
+);
+
+// New entries of one day (by the day they were ENTERED, 12 midnight to 12 midnight
+// Dubai): every booking the vendor/office entered that day — with its current
+// status once picked up — plus Daily Entry consignments of that date that have
+// no booking. Totals leave out cancelled / rejected ones.
+router.get(
+  "/new-entries",
+  asyncHandler(async (req, res) => {
+    const vendorId = req.vendor!.sub;
+    const { start: day } = dayRange(req.query.date as string | undefined);
+    const { start, end } = dubaiDayBounds(day);
+
+    const [vendor, bookings, loose] = await Promise.all([
+      prisma.vendor.findUnique({ where: { id: vendorId }, select: { name: true, deliveryCharge: true } }),
+      prisma.booking.findMany({
+        where: { vendorId, createdAt: { gte: start, lt: end } },
+        select: {
+          id: true,
+          cnNo: true,
+          status: true,
+          rejectReason: true,
+          createdAt: true,
+          ...PORTAL_BOOKING_SELECT,
+          order: { select: { status: true, total: true, deliveryCharge: true, emirate: true, remarks: true } },
+        },
+        orderBy: { createdAt: "asc" },
+      }),
+      prisma.order.findMany({
+        where: { vendorId, date: day, booking: { is: null } },
+        select: { id: true, cnNo: true, status: true, total: true, deliveryCharge: true, emirate: true, remarks: true },
+        orderBy: [{ slNo: "asc" }],
+      }),
+    ]);
+
+    const entries = [
+      ...bookings.map((b) => {
+        const { order, id, cnNo, status, rejectReason, createdAt, ...booking } = b;
+        return {
+          key: `b-${id}`,
+          cnNo,
+          name: b.customerName,
+          emirate: order?.emirate ?? b.emirate,
+          amount: order ? order.total : b.codAmount,
+          prepaid: (order ? order.total : b.codAmount) === 0,
+          status: order ? order.status : status,
+          deliveryCharge: order ? order.deliveryCharge : vendor ? chargeFor(vendor, b.emirate, b.address) : 0,
+          note: order?.remarks ?? rejectReason ?? null,
+          createdAt,
+          booking,
+        };
+      }),
+      ...loose.map((o) => ({
+        key: `o-${o.id}`,
+        cnNo: o.cnNo,
+        name: "",
+        emirate: o.emirate,
+        amount: o.total,
+        prepaid: false,
+        status: o.status,
+        deliveryCharge: o.deliveryCharge,
+        note: o.remarks,
+        createdAt: null,
+        booking: null,
+      })),
+    ];
+    const counted = entries.filter((e) => e.status !== "CANCELLED" && e.status !== "REJECTED");
+    res.json({
+      date: formatDate(day),
+      entries,
+      summary: {
+        entries: entries.length,
+        totalAmount: counted.reduce((s, e) => s + e.amount, 0),
+        deliveryCharge: counted.reduce((s, e) => s + e.deliveryCharge, 0),
       },
     });
   })
