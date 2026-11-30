@@ -35,7 +35,7 @@ export default function VendorShell({ children }: { children: React.ReactNode })
       </aside>
       <main className="vp-scroll min-h-0 flex-1 overflow-y-auto overscroll-none px-4 md:px-8">
         {/* top/bottom space lives inside the scroller (not on it) so sticky headings sit flush under the header */}
-        <div key={path} className="vp-page mx-auto max-w-5xl pb-4 pt-4">{children}</div>
+        <div key={path} className="vp-page mx-auto max-w-5xl pb-4 pt-4 lg:max-w-none lg:pt-5">{children}</div>
       </main>
       </div>
       <div className="lg:hidden">

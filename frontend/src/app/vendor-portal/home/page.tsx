@@ -10,6 +10,7 @@ import VendorShell from "@/components/VendorShell";
 import { useLiveRefresh } from "@/lib/useLiveRefresh";
 import { OrderBookingDetails } from "@/types";
 import Link from "next/link";
+import { createPortal } from "react-dom";
 import VendorDashboard, { type WeekDay } from "@/components/VendorDashboard";
 import DeliveryStatusRing from "@/components/charts/DeliveryStatusRing";
 import { DailyData, VendorCardItem, VendorOrderCard, dayItems, dubaiToday, useCountUp } from "@/components/VendorCards";
@@ -152,6 +153,20 @@ function WeekBoxes({ days }: { days: WeekDay[] }) {
   );
 }
 
+
+/** Phone: renders in place. Desktop: moves its content into the centre of the header. */
+function HeaderSlot({ children }: { children: React.ReactNode }) {
+  const [target, setTarget] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    const mq = window.matchMedia("(min-width: 1024px)");
+    const sync = () => setTarget(mq.matches ? document.getElementById("vp-header-center") : null);
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
+  return target ? createPortal(children, target) : <>{children}</>;
+}
+
 function Home() {
   const { vendor } = useVendorAuth();
   const [data, setData] = useState<DailyData | null>(() => peek<DailyData>(`daily:${dubaiToday()}`));
@@ -248,7 +263,9 @@ function Home() {
 
   return (
     <div className="relative mx-auto max-w-xl lg:max-w-none">
-      <label className="vp-search vp-in flex h-[50px] items-center gap-2.5 rounded-[14px] border-[1.5px] border-[#D9B55A] bg-[#131927] px-4 text-[#D9B55A] transition">
+      <HeaderSlot>
+        <div className="relative">
+      <label className="vp-search vp-in flex h-[50px] items-center lg:h-[44px] gap-2.5 rounded-[14px] border-[1.5px] border-[#D9B55A] bg-[#131927] px-4 text-[#D9B55A] transition">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
           <circle cx="11" cy="11" r="7" />
           <path d="M20 20l-3.5-3.5" />
@@ -270,7 +287,7 @@ function Home() {
       </label>
 
       {q.trim().length >= 2 && (
-        <div className="absolute inset-x-0 top-[58px] z-20 max-h-[62vh] space-y-2 overflow-y-auto overscroll-contain rounded-2xl border border-[#1F2636] bg-[#0F1420] p-2 shadow-2xl shadow-black/60">
+        <div className="absolute inset-x-0 top-[58px] z-40 max-h-[62vh] lg:top-[52px] lg:max-h-[75vh] space-y-2 overflow-y-auto overscroll-contain rounded-2xl border border-[#1F2636] bg-[#0F1420] p-2 shadow-2xl shadow-black/60">
           {searching && <p className="p-2 text-sm text-[#8B93A7]">Searching…</p>}
           {!searching && hits && hits.length === 0 && <p className="p-2 text-sm text-[#8B93A7]">Nothing found for “{q.trim()}”.</p>}
           {hits?.map((h, i) => (
@@ -279,7 +296,10 @@ function Home() {
         </div>
       )}
 
-      <div className="vp-in mt-4 flex items-baseline justify-between" style={{ animationDelay: ".08s" }}>
+        </div>
+      </HeaderSlot>
+
+      <div className="vp-in mt-4 flex items-baseline justify-between lg:mt-0" style={{ animationDelay: ".08s" }}>
         <h1 className="text-[18px] font-semibold text-[#F2F4F8]">Today</h1>
         <span className="text-[11px] text-[#8B93A7]">{data ? fmtDateLong(data.date) : ""}</span>
       </div>
