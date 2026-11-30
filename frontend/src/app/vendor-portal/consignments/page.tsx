@@ -135,22 +135,13 @@ function NewConsignment() {
       )}
 
       {showPhotos && vendor && (
-        <div className="fixed inset-0 z-50 overflow-y-auto bg-[#0B0F19] p-4 pt-[calc(env(safe-area-inset-top)+16px)]">
-          <div className="mx-auto max-w-3xl">
-            <div className="mb-3 flex items-center justify-between">
-              <h2 className="text-[16px] font-semibold text-[#F2F4F8]">Enter orders from photos</h2>
-              <button type="button" onClick={() => setShowPhotos(false)} className="h-9 rounded-[10px] border border-[#2A3245] px-3 text-[11px] text-[#F2F4F8]">
-                Close
-              </button>
-            </div>
-            <PhotoBulkEntry
-              mode="vendor"
-              vendorName={vendor.name}
-              onSaved={load}
-              onPrint={(ids) => ids.length && router.push(`/vendor-portal/labels?ids=${ids.join(",")}`)}
-            />
-          </div>
-        </div>
+        <PhotoBulkEntry
+          mode="vendor"
+          vendorName={vendor.name}
+          onSaved={load}
+          onClose={() => setShowPhotos(false)}
+          onPrint={(ids) => ids.length && router.push(`/vendor-portal/labels?ids=${ids.join(",")}`)}
+        />
       )}
     </div>
   );
