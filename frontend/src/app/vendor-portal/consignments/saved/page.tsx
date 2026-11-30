@@ -24,6 +24,13 @@ function addDays(d: string, n: number) {
   return x.toISOString().slice(0, 10);
 }
 const isWeb = (b: Booking) => b.createdBy === "WEBSITE";
+// Website orders' labels are printed by the vendor from their own website, not through this portal,
+// so "not printed here" isn't "not printed" for them.
+function labelOf(b: Booking): { label: string; color: string } {
+  if (b.labelPrintedAt) return { label: "Printed", color: "#8B93A7" };
+  if (isWeb(b)) return { label: "Website label", color: "#7FA8F0" };
+  return { label: "Not printed", color: "#D9B55A" };
+}
 
 function statusOf(b: Booking): { label: string; color: string; bg: string } {
   if (b.status === "AWAITING_PICKUP") return { label: "Awaiting pickup", color: "#D9B55A", bg: "#2A2414" };
@@ -285,7 +292,7 @@ function Saved() {
                     <span className="text-right font-semibold">AED {fmtNumber(b.codAmount)}</span>
                     <span className="text-[10.5px] text-[#8B93A7]">{fmtDateTime(b.createdAt)}</span>
                     <span className="text-[10.5px]" style={{ color: st.color }}>{st.label}</span>
-                    <span className={`text-[10.5px] ${b.labelPrintedAt ? "text-[#8B93A7]" : "text-[#D9B55A]"}`}>{b.labelPrintedAt ? "Printed" : "Not printed"}</span>
+                    <span className="text-[10.5px]" style={{ color: labelOf(b).color }}>{labelOf(b).label}</span>
                   </button>
                   {/* Phone: card as before */}
                   <button type="button" onClick={() => setOpenId(open ? null : b.id)} className="min-w-0 flex-1 text-left lg:hidden">
@@ -295,7 +302,7 @@ function Saved() {
                     </span>
                     <span className="mt-1 flex items-center justify-between gap-2 text-[9.5px]">
                       <span className="truncate text-[#8B93A7]">
-                        <b className="font-semibold tracking-wider text-[#D9B55A]">{b.cnNo}</b> · {b.emirate} · {isWeb(b) && b.vendorRef ? <span className="text-[#7FA8F0]">#{b.vendorRef} · </span> : null}<span className={b.labelPrintedAt ? "" : "text-[#D9B55A]"}>{b.labelPrintedAt ? "Printed" : "Not printed"}</span>
+                        <b className="font-semibold tracking-wider text-[#D9B55A]">{b.cnNo}</b> · {b.emirate} · {isWeb(b) && b.vendorRef ? <span className="text-[#7FA8F0]">#{b.vendorRef} · </span> : null}<span style={{ color: labelOf(b).color }}>{labelOf(b).label}</span>
                       </span>
                       <span className="shrink-0" style={{ color: st.color }}>{st.label}</span>
                     </span>
