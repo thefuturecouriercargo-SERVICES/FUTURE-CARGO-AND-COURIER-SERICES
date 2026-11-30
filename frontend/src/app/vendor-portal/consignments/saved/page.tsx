@@ -24,11 +24,14 @@ function addDays(d: string, n: number) {
   return x.toISOString().slice(0, 10);
 }
 const isWeb = (b: Booking) => b.createdBy === "WEBSITE";
-// Website orders' labels are printed by the vendor from their own website, not through this portal,
-// so "not printed here" isn't "not printed" for them.
+// Website orders are printed from the vendor's own website, then marked "completed" there —
+// the connected website sends that status to us (webStatus), so "completed" = printed.
 function labelOf(b: Booking): { label: string; color: string } {
   if (b.labelPrintedAt) return { label: "Printed", color: "#8B93A7" };
-  if (isWeb(b)) return { label: "Website label", color: "#7FA8F0" };
+  if (isWeb(b)) {
+    if (b.webStatus === "completed") return { label: "Printed (website)", color: "#8B93A7" };
+    if (b.webStatus && /cancel|refund|fail|trash/.test(b.webStatus)) return { label: "Cancelled on website", color: "#F87171" };
+  }
   return { label: "Not printed", color: "#D9B55A" };
 }
 
