@@ -112,6 +112,38 @@ export default function EntriesExport({
         );
         doc.text("The Future Courier Service L.L.C", W - 10, 13, { align: "right" });
         let y = 24;
+        // Vendor PDFs: final amount table first, full width — amount, DL charge, balance (amount − DL).
+        if (isVendor) {
+          const sum = (rs: EntryRow[]) => {
+            const amt = rs.reduce((t, e) => t + e.total, 0);
+            const dl = rs.reduce((t, e) => t + (e.deliveryCharge ?? 0), 0);
+            return [String(rs.length), fmtNumber(amt), fmtNumber(dl), fmtNumber(amt - dl)];
+          };
+          const secRows = SECTIONS.map((sec) => ({ sec, rs: mine.filter((e) => e.type === sec.type) })).filter((x) => x.rs.length);
+          autoTable(doc, {
+            startY: y,
+            margin: { left: 8, right: 8 },
+            head: [
+              [
+                { content: `FINAL AMOUNT — ${name.toUpperCase()} · ${fmtDate(date).toUpperCase()} (AED)`, colSpan: 3 },
+                { content: "BALANCE = AMOUNT - DL CHARGE", colSpan: 2, styles: { halign: "right", fontStyle: "normal" } },
+              ],
+              ["", "ENTRIES", "AMOUNT", "DL CHARGE", "BALANCE"],
+            ],
+            body: secRows.map(({ sec, rs }) => [sec.title, ...sum(rs)]),
+            foot: [["TOTAL", ...sum(mine)]],
+            theme: "grid",
+            styles: { fontSize: 9, cellPadding: 1.6, lineColor: 140, lineWidth: 0.15, textColor: [20, 31, 51] },
+            headStyles: { fillColor: [20, 31, 51], textColor: 255 },
+            footStyles: { fillColor: [238, 240, 244], textColor: [20, 31, 51], fontStyle: "bold", fontSize: 10 },
+            columnStyles: { 0: { cellWidth: "auto" }, 1: { halign: "right" }, 2: { halign: "right" }, 3: { halign: "right" }, 4: { halign: "right", fontStyle: "bold" } },
+            didParseCell: (d) => {
+              if (d.section === "head" && d.row.index === 1 && d.column.index > 0) d.cell.styles.halign = "right";
+              if (d.section === "foot" && d.column.index > 0) d.cell.styles.halign = "right";
+            },
+          });
+          y = ((doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? y) + 6;
+        }
         for (const sec of SECTIONS) {
           const rows = mine.filter((e) => e.type === sec.type);
           if (!rows.length) continue;
