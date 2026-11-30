@@ -87,6 +87,29 @@ function Saved() {
   };
   const print = (ids: string[]) => ids.length && router.push(`/vendor-portal/labels?ids=${ids.join(",")}`);
 
+  // Ticked ones: delete every one still allowed (waiting for pickup, label not printed).
+  async function removeSelected() {
+    const ok = picked.filter((b) => b.status === "AWAITING_PICKUP" && !b.labelPrintedAt);
+    const skip = picked.length - ok.length;
+    if (!ok.length) {
+      setError("These can't be deleted — already picked up or label printed. Ask Future Courier to cancel them.");
+      return;
+    }
+    if (!confirm(`Delete ${ok.length} consignment${ok.length > 1 ? "s" : ""}?${skip ? `\n\n${skip} can't be deleted (picked up or label printed) and will stay.` : ""}`)) return;
+    setError("");
+    const failed: number[] = [];
+    for (const b of ok) {
+      try {
+        await apiFetch(`/vendor-portal/bookings/${b.id}`, { method: "DELETE" });
+      } catch {
+        failed.push(b.cnNo);
+      }
+    }
+    setSel(new Set());
+    if (failed.length) setError(`Could not delete CN ${failed.join(", ")}.`);
+    await load();
+  }
+
   async function remove(b: Booking) {
     if (!confirm(`Delete consignment CN ${b.cnNo} for ${b.customerName}?`)) return;
     setError("");
@@ -249,10 +272,20 @@ function Saved() {
       {/* Ticked ones → print their labels together */}
       {picked.length > 0 && (
         <div className="vp-in-b fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+132px)] z-40 mx-auto flex max-w-xl items-center gap-2.5 rounded-[16px] border-[1.5px] border-[#D9B55A] bg-[#131927] py-2.5 pl-4 pr-2.5 shadow-2xl shadow-black/60">
-          <span className="flex-1 text-[12px] font-semibold text-[#F2F4F8]">{picked.length} selected</span>
-          <button type="button" onClick={() => setSel(new Set())} className={`${mini} text-[#8B93A7]`}>Clear</button>
-          <button type="button" onClick={() => print(picked.map((b) => b.id))} className="vp-press flex h-10 items-center gap-2 rounded-[11px] bg-[#D9B55A] px-3.5 text-[11px] font-semibold text-[#0B0F19]">
-            <Ico d={PRINT} /> Print labels
+          <span className="min-w-0 flex-1">
+            <span className="block text-[12px] font-semibold text-[#F2F4F8]">{picked.length} selected</span>
+            <button type="button" onClick={() => setSel(new Set())} className="text-[9.5px] text-[#8B93A7]">Clear</button>
+          </span>
+          {picked.length === 1 && picked[0].status === "AWAITING_PICKUP" && (
+            <Link href={`/vendor-portal/consignments?edit=${picked[0].id}`} aria-label="Edit" className="flex h-10 items-center gap-1.5 rounded-[11px] border border-[#2A3245] px-3 text-[10.5px] font-semibold text-[#D9B55A]">
+              <Ico d="M4 20h4L19 9l-4-4L4 16z" s={13} /> Edit
+            </Link>
+          )}
+          <button type="button" onClick={removeSelected} aria-label="Delete selected" className="flex h-10 items-center gap-1.5 rounded-[11px] border border-[#5A2A2E] px-3 text-[10.5px] font-semibold text-[#F87171]">
+            <Ico d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" s={13} /> Delete
+          </button>
+          <button type="button" onClick={() => print(picked.map((b) => b.id))} className="vp-press flex h-10 items-center gap-1.5 rounded-[11px] bg-[#D9B55A] px-3 text-[10.5px] font-semibold text-[#0B0F19]">
+            <Ico d={PRINT} s={13} /> Print
           </button>
         </div>
       )}
