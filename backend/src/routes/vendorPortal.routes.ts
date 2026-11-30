@@ -318,6 +318,34 @@ router.get(
   })
 );
 
+// Last 7 days (Daily Entry date, Dubai) — delivered / pending / cancelled per day,
+// for the day boxes on the vendor Home. Transfer counts as pending.
+router.get(
+  "/week",
+  asyncHandler(async (req, res) => {
+    const vendorId = req.vendor!.sub;
+    const { start: today } = dayRange(req.query.date as string | undefined);
+    const from = new Date(today.getTime() - 6 * 24 * 60 * 60 * 1000);
+    const orders = await prisma.order.findMany({
+      where: { vendorId, date: { gte: from, lte: today } },
+      select: { date: true, status: true },
+    });
+    const days = Array.from({ length: 7 }, (_, i) => {
+      const d = new Date(from.getTime() + i * 24 * 60 * 60 * 1000);
+      return { date: formatDate(d), delivered: 0, pending: 0, cancelled: 0 };
+    });
+    const byDate = new Map(days.map((d) => [d.date, d]));
+    for (const o of orders) {
+      const d = byDate.get(formatDate(o.date));
+      if (!d) continue;
+      if (o.status === "DELIVERED") d.delivered++;
+      else if (o.status === "CANCELLED") d.cancelled++;
+      else d.pending++;
+    }
+    res.json({ days });
+  })
+);
+
 // New entries of one day (by the day they were ENTERED, 12 midnight to 12 midnight
 // Dubai): every booking the vendor/office entered that day — with its current
 // status once picked up — plus Daily Entry consignments of that date that have

@@ -106,6 +106,49 @@ function StatusChart({ pending, delivered, cancelled }: { pending: number; deliv
   );
 }
 
+
+interface WeekDay {
+  date: string;
+  delivered: number;
+  pending: number;
+  cancelled: number;
+}
+
+/** Last 7 days as small boxes: delivered count; fill = green delivered, light red cancelled, gold pending. */
+function WeekBoxes({ days }: { days: WeekDay[] }) {
+  const today = dubaiToday();
+  return (
+    <div className="mt-2.5 flex gap-[5px]" aria-label="Last 7 days">
+      {days.map((d, i) => {
+        const n = d.delivered + d.pending + d.cancelled;
+        const pc = (v: number) => (n ? (v / n) * 100 : 0);
+        const isToday = d.date === today;
+        const label = isToday ? "Today" : new Date(`${d.date}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" });
+        return (
+          <div
+            key={d.date}
+            title={`${d.delivered} delivered · ${d.pending} pending · ${d.cancelled} cancelled`}
+            className={`vp-in relative h-[50px] flex-1 overflow-hidden rounded-[10px] border bg-[#0F1420] ${isToday ? "vp-today border-[#D9B55A]" : "border-[#1F2636]"}`}
+            style={{ animationDelay: `${0.6 + i * 0.05}s` }}
+          >
+            {n > 0 && (
+              <div className="absolute inset-0 flex flex-col-reverse">
+                <div className="vp-grow bg-[#34D399]/25" style={{ height: `${pc(d.delivered)}%`, animationDelay: `${0.8 + i * 0.06}s` }} />
+                {d.cancelled > 0 && <div className="vp-grow bg-[#F87171]/35" style={{ height: `${pc(d.cancelled)}%`, animationDelay: `${1.2 + i * 0.06}s` }} />}
+                <div className="vp-in bg-[#F5B942]/15" style={{ height: `${pc(d.pending)}%`, animationDelay: `${1.3 + i * 0.06}s` }} />
+              </div>
+            )}
+            <div className="relative flex h-full flex-col items-center justify-center gap-0.5">
+              <span className={`text-[8px] ${isToday ? "text-[#D9B55A]" : "text-[#B7BECC]"}`}>{label}</span>
+              <span className="text-[15px] font-bold tabular-nums text-[#F2F4F8]">{d.delivered}</span>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 function Home() {
   const { vendor } = useVendorAuth();
   const [data, setData] = useState<DailyData | null>(() => peek<DailyData>(`daily:${dubaiToday()}`));
@@ -113,10 +156,16 @@ function Home() {
   const [hits, setHits] = useState<VendorCardItem[] | null>(null);
   const [searching, setSearching] = useState(false);
   const [openKey, setOpenKey] = useState<string | null>(null);
+  const [week, setWeek] = useState<WeekDay[] | null>(() => peek<WeekDay[]>(`week:${dubaiToday()}`));
 
   const load = useCallback(async () => {
     const d = dubaiToday();
-    setData(keep(`daily:${d}`, await apiFetch<DailyData>("/vendor-portal/daily", { query: { date: d } })));
+    const [day, wk] = await Promise.all([
+      apiFetch<DailyData>("/vendor-portal/daily", { query: { date: d } }),
+      apiFetch<{ days: WeekDay[] }>("/vendor-portal/week", { query: { date: d } }).catch(() => null),
+    ]);
+    setData(keep(`daily:${d}`, day));
+    if (wk) setWeek(keep(`week:${d}`, wk.days));
   }, []);
   useLiveRefresh(load);
   useEffect(() => {
@@ -215,6 +264,7 @@ function Home() {
             ))}
           </div>
           <StatusChart pending={s!.pending} delivered={s!.delivered} cancelled={s!.cancelled} />
+          {week && <WeekBoxes days={week} />}
         </>
       )}
     </div>
