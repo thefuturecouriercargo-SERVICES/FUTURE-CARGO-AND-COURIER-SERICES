@@ -275,10 +275,21 @@ if (data.cnNo !== undefined && data.cnNo !== existing.cnNo) {
 // Status side effects first; an explicit remarks value in the edit form still wins.
 const sideEffects = data.status ? statusSideEffects(existing.status, data.status, data.remarks) : {};
 
+// Same carryover rule as PATCH /:id/status: an older open consignment that gets a new
+// status from the edit form moves to today, so it counts on the day it was really
+// delivered/cancelled (dashboard, reports, cash) — not on its old entry date.
+const { start: todayStart } = dayRange();
+let carryFields: { date?: Date; slNo?: number } = {};
+if (data.status && data.status !== existing.status && data.status !== "PENDING" && existing.date.getTime() < todayStart.getTime()) {
+  const lastSl = await prisma.order.aggregate({ where: { date: todayStart }, _max: { slNo: true } });
+  carryFields = { date: todayStart, slNo: (lastSl._max.slNo ?? 0) + 1 };
+}
+
 const order = await prisma.order.update({
       where: { id: req.params.id },
       data: {
         ...sideEffects,
+        ...carryFields,
         ...(data.cnNo !== undefined ? { cnNo: data.cnNo } : {}),
         ...vendorFields,
         ...(data.payment ? { payment: data.payment } : {}),
