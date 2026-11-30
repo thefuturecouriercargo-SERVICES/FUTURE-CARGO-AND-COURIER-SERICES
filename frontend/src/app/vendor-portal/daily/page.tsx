@@ -37,7 +37,7 @@ function Daily() {
   const dl = data?.summary.deliveryCharge ?? 0;
 
   return (
-    <div className="mx-auto max-w-xl lg:max-w-5xl">
+    <div className="mx-auto max-w-xl lg:max-w-none">
       <div className="vp-sticky">
       <h1 className="text-[20px] font-semibold text-[#F2F4F8]">Daily</h1>
       <div className="mt-4">
@@ -80,7 +80,7 @@ function Daily() {
         <div className="mt-2"><VendorSkeleton rows={6} /></div>
       ) : (
         <>
-          <div className="space-y-2 lg:grid lg:grid-cols-2 lg:gap-3 lg:space-y-0">
+          <div className="space-y-2 lg:grid lg:grid-cols-2 xl:grid-cols-3 lg:gap-3 lg:space-y-0">
             {items.length === 0 && <p className="py-8 text-center text-sm text-[#8B93A7]">No entries on this day.</p>}
             {items.map((it, i) => (
               <VendorOrderCard

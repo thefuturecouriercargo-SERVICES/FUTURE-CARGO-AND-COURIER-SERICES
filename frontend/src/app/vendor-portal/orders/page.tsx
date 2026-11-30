@@ -40,7 +40,7 @@ function Orders() {
   const idx = tabs.findIndex((t) => t.id === tab);
 
   return (
-    <div className="mx-auto max-w-xl lg:max-w-5xl">
+    <div className="mx-auto max-w-xl lg:max-w-none">
       <div className="vp-sticky">
       <h1 className="text-[20px] font-semibold text-[#F2F4F8]">Orders</h1>
       <div role="tablist" className="relative mt-4 grid grid-cols-3 rounded-xl bg-[#131927] p-1">
@@ -68,7 +68,7 @@ function Orders() {
       </div>
       </div>
 
-      <div className="space-y-2 lg:grid lg:grid-cols-2 lg:gap-3 lg:space-y-0">
+      <div className="space-y-2 lg:grid lg:grid-cols-2 xl:grid-cols-3 lg:gap-3 lg:space-y-0">
         {!data && <VendorSkeleton rows={6} />}
         {data && shown.length === 0 && <p className="py-8 text-center text-sm text-[#8B93A7]">No orders here today.</p>}
         {shown.map((it, i) => (

@@ -247,7 +247,7 @@ function Home() {
     : [];
 
   return (
-    <div className="relative mx-auto max-w-xl lg:max-w-6xl">
+    <div className="relative mx-auto max-w-xl lg:max-w-none">
       <label className="vp-search vp-in flex h-[50px] items-center gap-2.5 rounded-[14px] border-[1.5px] border-[#D9B55A] bg-[#131927] px-4 text-[#D9B55A] transition">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
           <circle cx="11" cy="11" r="7" />
@@ -302,8 +302,8 @@ function Home() {
           {/* Desktop: big dashboard like the admin one */}
           <div className="hidden lg:block">
             <VendorDashboard summary={s!} week={week} />
-            <div className="grid grid-cols-[1.35fr_1fr] items-start gap-5">
-              <div className="flex flex-col gap-5">
+            <div className="grid grid-cols-3 items-stretch gap-5">
+              <div className="col-span-2 flex flex-col gap-5">
                 {week && (
                   <section className="rounded-2xl border border-line bg-white p-5">
                     <h2 className="mb-3 font-display text-[16px] font-semibold text-navy">Last 7 days · delivered</h2>
@@ -318,17 +318,19 @@ function Home() {
                   {todayItems.length === 0 ? (
                     <p className="rounded-[14px] border border-dashed border-[#1F2636] py-8 text-center text-[12px] text-[#8B93A7]">No orders yet today.</p>
                   ) : (
-                    <div className="grid grid-cols-2 items-start gap-2.5">
-                      {todayItems.slice(0, 10).map((it, i) => (
+                    <div className="grid grid-cols-2 items-start gap-2.5 xl:grid-cols-3 [&>div]:border [&>div]:border-[#1F2636] [&>div]:!bg-[#0F1420]">
+                      {todayItems.slice(0, 12).map((it, i) => (
                         <VendorOrderCard key={it.key} item={it} open={openKey === it.key} onToggle={() => setOpenKey(openKey === it.key ? null : it.key)} vendorName={vendor?.name} delay={0.7 + i * 0.04} />
                       ))}
                     </div>
                   )}
                 </section>
               </div>
-              <section className="rounded-2xl border border-line bg-white p-5">
+              <section className="flex flex-col rounded-2xl border border-line bg-white p-5">
                 <h2 className="mb-4 border-b border-line pb-2.5 font-display text-[16px] font-semibold text-navy">Delivery status</h2>
+                <div className="flex flex-1 flex-col justify-center">
                 <DeliveryStatusRing pending={s!.pending} delivered={s!.delivered} transferred={0} cancelled={s!.cancelled} hideTransfer />
+                </div>
               </section>
             </div>
           </div>

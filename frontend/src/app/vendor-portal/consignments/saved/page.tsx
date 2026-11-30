@@ -125,7 +125,7 @@ function Saved() {
 
 
   return (
-    <div className="mx-auto max-w-xl lg:max-w-5xl">
+    <div className="mx-auto max-w-xl lg:max-w-none">
       <div className="vp-sticky">
         <div className="flex items-center gap-3">
           <Link href="/vendor-portal/consignments" aria-label="Back to new consignment" className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-[#131927] text-[#F2F4F8]">
@@ -206,7 +206,7 @@ function Saved() {
       ) : shown.length === 0 ? (
         <p className="py-10 text-center text-[12px] text-[#8B93A7]">{search ? `Nothing found for “${q.trim()}”.` : "No consignments here for this day."}</p>
       ) : (
-        <div className="flex flex-col gap-2 lg:grid lg:grid-cols-2 lg:items-start lg:gap-3">
+        <div className="flex flex-col gap-2 lg:grid lg:grid-cols-2 xl:grid-cols-3 lg:items-start lg:gap-3">
           {shown.map((b, i) => {
             const st = statusOf(b);
             const open = openId === b.id;
