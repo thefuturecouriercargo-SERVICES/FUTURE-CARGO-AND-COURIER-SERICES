@@ -9,7 +9,8 @@ import { VendorAuthProvider, useVendorAuth } from "@/context/VendorAuthContext";
 import VendorShell from "@/components/VendorShell";
 import { useLiveRefresh } from "@/lib/useLiveRefresh";
 import { OrderBookingDetails } from "@/types";
-import { DailyData, VendorCardItem, VendorOrderCard, dubaiToday, useCountUp } from "@/components/VendorCards";
+import Link from "next/link";
+import { DailyData, VendorCardItem, VendorOrderCard, dayItems, dubaiToday, useCountUp } from "@/components/VendorCards";
 
 interface SearchResponse {
   orders: {
@@ -32,9 +33,9 @@ const hhmm = (iso?: string | null) => (iso ? new Date(iso).toLocaleTimeString("e
 function Tile({ label, value, color, delay }: { label: string; value: number; color: string; delay: number }) {
   const v = useCountUp(value);
   return (
-    <div className="vp-in rounded-[14px] bg-[#131927] px-4 py-2.5" style={{ animationDelay: `${delay}s` }}>
+    <div className="vp-in rounded-[14px] bg-[#131927] px-4 py-2.5 lg:px-5 lg:py-4" style={{ animationDelay: `${delay}s` }}>
       <div className="text-[11px] text-[#8B93A7]">{label}</div>
-      <div className="mt-0.5 text-[19px] font-semibold tabular-nums" style={{ color }}>
+      <div className="mt-0.5 text-[19px] font-semibold tabular-nums lg:mt-1 lg:text-[26px]" style={{ color }}>
         {fmtNumber(v)}
       </div>
     </div>
@@ -74,7 +75,7 @@ function StatusChart({ pending, delivered, cancelled }: { pending: number; deliv
   ];
 
   return (
-    <section className="vp-in mt-3 rounded-[18px] border border-[#1F2636] bg-[#131927] px-4 py-3" style={{ animationDelay: ".5s" }}>
+    <section className="vp-in mt-3 rounded-[18px] border border-[#1F2636] bg-[#131927] px-4 py-3 lg:px-5 lg:py-4" style={{ animationDelay: ".5s" }}>
       <div className="flex items-center gap-2">
         <span className="text-[14px] font-bold tracking-wide text-[#F2F4F8]">Delivery status</span>
         <span className="flex h-[22px] items-center gap-1.5 rounded-full bg-[#10291E] px-2 text-[10px] font-semibold text-[#34D399]">
@@ -83,21 +84,21 @@ function StatusChart({ pending, delivered, cancelled }: { pending: number; deliv
         </span>
       </div>
       <div className="mt-2 flex items-center gap-4">
-        <div className="relative h-[112px] w-[112px] shrink-0">
-          <svg width="112" height="112" viewBox="0 0 132 132" role="img" aria-label={`${delivered} of ${total} delivered`}>
+        <div className="relative h-[112px] w-[112px] shrink-0 lg:h-[150px] lg:w-[150px]">
+          <svg width="100%" height="100%" viewBox="0 0 132 132" role="img" aria-label={`${delivered} of ${total} delivered`}>
             <circle cx="66" cy="66" r="52" fill="none" stroke="#1F2636" strokeWidth="16" />
             <circle className="vp-br2" cx="66" cy="66" r="52" fill="none" stroke="#34D399" strokeWidth="16" strokeDasharray={`${seg(delivered)} ${C}`} transform="rotate(-90 66 66)" style={ring} />
             <circle className="vp-br1" cx="66" cy="66" r="52" fill="none" stroke="#F5B942" strokeWidth="16" strokeDasharray={`${seg(pending)} ${C}`} strokeDashoffset={-startP} transform="rotate(-90 66 66)" style={ring} />
             <circle className="vp-br3" cx="66" cy="66" r="52" fill="none" stroke="#F87171" strokeWidth="16" strokeDasharray={`${seg(cancelled)} ${C}`} strokeDashoffset={-startC} transform="rotate(-90 66 66)" style={ring} />
           </svg>
           <div className="absolute inset-0 flex flex-col items-center justify-center">
-            <div className="text-[24px] font-bold leading-none text-[#F2F4F8]">{fmtNumber(t)}</div>
+            <div className="text-[24px] font-bold leading-none text-[#F2F4F8] lg:text-[32px]">{fmtNumber(t)}</div>
             <div className="mt-1 text-[9px] tracking-widest text-[#8B93A7]">Total</div>
           </div>
         </div>
         <div className="min-w-0 flex-1">
           {rows.map((r, i) => (
-            <div key={r.label} className={`flex items-center gap-2.5 py-1.5 ${i ? "border-t border-[#1F2636]" : ""}`}>
+            <div key={r.label} className={`flex items-center gap-2.5 py-1.5 lg:py-3 ${i ? "border-t border-[#1F2636]" : ""}`}>
               <span className={`${r.br} h-2.5 w-2.5 shrink-0 rounded-[3px]`} style={{ background: r.color }} />
               <span className="flex-1 text-[11px] tracking-wide text-[#B7BECC]">{r.label}</span>
               <span key={r.bump ? bump : 0} className={`${r.bump && bump ? "vp-bump" : ""} text-[15px] font-semibold tabular-nums`} style={{ color: r.color }}>
@@ -134,7 +135,7 @@ function WeekBoxes({ days }: { days: WeekDay[] }) {
           <div
             key={d.date}
             title={`${d.delivered} delivered · ${d.pending} pending · ${d.cancelled} cancelled`}
-            className={`vp-in relative h-[50px] flex-1 overflow-hidden rounded-[10px] border bg-[#0F1420] ${isToday ? "vp-today border-[#D9B55A]" : "border-[#1F2636]"}`}
+            className={`vp-in relative h-[50px] flex-1 overflow-hidden rounded-[10px] border bg-[#0F1420] lg:h-[68px] ${isToday ? "vp-today border-[#D9B55A]" : "border-[#1F2636]"}`}
             style={{ animationDelay: `${0.6 + i * 0.05}s` }}
           >
             {n > 0 && (
@@ -145,8 +146,8 @@ function WeekBoxes({ days }: { days: WeekDay[] }) {
               </div>
             )}
             <div className="relative flex h-full flex-col items-center justify-center gap-0.5">
-              <span className={`text-[8px] ${isToday ? "text-[#D9B55A]" : "text-[#B7BECC]"}`}>{label}</span>
-              <span className="text-[15px] font-bold tabular-nums text-[#F2F4F8]">{d.delivered}</span>
+              <span className={`text-[8px] lg:text-[10px] ${isToday ? "text-[#D9B55A]" : "text-[#B7BECC]"}`}>{label}</span>
+              <span className="text-[15px] font-bold tabular-nums text-[#F2F4F8] lg:text-[20px]">{d.delivered}</span>
             </div>
           </div>
         );
@@ -163,6 +164,7 @@ function Home() {
   const [searching, setSearching] = useState(false);
   const [openKey, setOpenKey] = useState<string | null>(null);
   const [week, setWeek] = useState<WeekDay[] | null>(() => peek<WeekDay[]>(`week:${dubaiToday()}`));
+  const todayItems = data ? dayItems(data).reverse() : [];
 
   const load = useCallback(async () => {
     const d = dubaiToday();
@@ -249,7 +251,7 @@ function Home() {
     : [];
 
   return (
-    <div className="relative mx-auto max-w-xl lg:max-w-5xl">
+    <div className="relative mx-auto max-w-xl lg:max-w-6xl">
       <label className="vp-search vp-in flex h-[50px] items-center gap-2.5 rounded-[14px] border-[1.5px] border-[#D9B55A] bg-[#131927] px-4 text-[#D9B55A] transition">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
           <circle cx="11" cy="11" r="7" />
@@ -301,6 +303,23 @@ function Home() {
               {week && <WeekBoxes days={week} />}
             </div>
           </div>
+
+          {/* Desktop: today's orders under the summary, so the screen isn't empty */}
+          <section className="mt-6 hidden lg:block">
+            <div className="mb-3 flex items-baseline justify-between">
+              <h2 className="text-[16px] font-semibold text-[#F2F4F8]">Today&apos;s orders</h2>
+              <Link href="/vendor-portal/orders" className="text-[12px] font-semibold text-[#D9B55A]">See all {todayItems.length} ›</Link>
+            </div>
+            {todayItems.length === 0 ? (
+              <p className="rounded-[14px] border border-dashed border-[#1F2636] py-8 text-center text-[12px] text-[#8B93A7]">No orders yet today.</p>
+            ) : (
+              <div className="grid grid-cols-3 items-start gap-3">
+                {todayItems.slice(0, 12).map((it, i) => (
+                  <VendorOrderCard key={it.key} item={it} open={openKey === it.key} onToggle={() => setOpenKey(openKey === it.key ? null : it.key)} vendorName={vendor?.name} delay={0.7 + i * 0.04} />
+                ))}
+              </div>
+            )}
+          </section>
         </>
       )}
     </div>

@@ -42,7 +42,7 @@ export default function VendorNav({ inFlow = false, side = false }: { inFlow?: b
   // Desktop: the same tabs as a left sidebar, New consignment on top.
   if (side) {
     return (
-      <nav aria-label="Vendor portal" className="flex flex-col gap-1.5 p-4">
+      <nav aria-label="Vendor portal" className="flex flex-col gap-1.5">
         <Link href="/vendor-portal/consignments" className={`vp-press mb-3 flex h-12 items-center justify-center gap-2 rounded-2xl text-[14px] font-semibold ${path === "/vendor-portal/consignments" ? "border border-[#D9B55A] text-[#D9B55A]" : "bg-[#D9B55A] text-[#0B0F19]"}`}>
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
             <path d="M12 5v14M5 12h14" />

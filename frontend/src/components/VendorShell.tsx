@@ -30,7 +30,7 @@ export default function VendorShell({ children }: { children: React.ReactNode })
       </div>
       <div className="flex min-h-0 flex-1">
       {/* Desktop: sidebar instead of the bottom bar */}
-      <aside className="hidden w-60 shrink-0 overflow-y-auto border-r border-[#1A2030] bg-[#0A0E18] lg:block">
+      <aside className="hidden w-64 shrink-0 overflow-y-auto border-r border-[#1A2030] bg-[#0A0E18] lg:block" style={{ padding: "18px 14px" }}>
         <VendorNav side />
       </aside>
       <main className="vp-scroll min-h-0 flex-1 overflow-y-auto overscroll-none px-4 md:px-8">
