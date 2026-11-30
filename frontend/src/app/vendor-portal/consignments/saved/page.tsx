@@ -14,6 +14,7 @@ import { peek, keep } from "@/lib/vendorCache";
 import VendorSkeleton from "@/components/VendorSkeleton";
 
 type Status = "AWAITING_PICKUP" | "ACCEPTED" | "";
+type Src = "" | "WEB" | "MANUAL";
 
 const dubaiDay = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "Asia/Dubai" });
 const todayStr = () => dubaiDay(new Date().toISOString());
@@ -46,6 +47,7 @@ function Saved() {
   const [bookings, setBookings] = useState<Booking[] | null>(() => peek<Booking[]>("bookings"));
   const [date, setDate] = useState(todayStr());
   const [status, setStatus] = useState<Status>("AWAITING_PICKUP");
+  const [src, setSrc] = useState<Src>("");
   const [sel, setSel] = useState<Set<string>>(new Set());
   const [q, setQ] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
@@ -70,9 +72,14 @@ function Saved() {
         .sort((x, y) => (x.createdAt < y.createdAt ? 1 : -1)), // newest first
     [bookings, search, date]
   );
-  const shown = dayList.filter((b) => (status ? b.status === status : true));
+  // Website vs manual switch — only for vendors that have website orders (INSPIRED, ESCALO).
+  const hasWeb = (bookings ?? []).some(isWeb);
+  const srcOk = (b: Booking, k: Src) => (k === "WEB" ? isWeb(b) : k === "MANUAL" ? !isWeb(b) : true);
+  const base = hasWeb ? dayList.filter((b) => srcOk(b, src)) : dayList;
+  const shown = base.filter((b) => (status ? b.status === status : true));
+  const srcCount = (k: Src) => dayList.filter((b) => (status ? b.status === status : true)).filter((b) => srcOk(b, k)).length;
   const sum = (l: Booking[]) => l.reduce((t, b) => t + b.codAmount, 0);
-  const count = (st: Status) => dayList.filter((b) => (st ? b.status === st : true)).length;
+  const count = (st: Status) => base.filter((b) => (st ? b.status === st : true)).length;
   const picked = shown.filter((b) => sel.has(b.id));
   const toggle = (id: string) =>
     setSel((cur) => {
@@ -184,6 +191,26 @@ function Saved() {
           ))}
         </div>
 
+        {hasWeb && (
+          <div className="mt-2 grid grid-cols-3 gap-1">
+            {([
+              ["", "All", "#D9B55A"],
+              ["WEB", "Website", "#7FA8F0"],
+              ["MANUAL", "Manual", "#A7AEBD"],
+            ] as [Src, string, string][]).map(([k, l, c]) => (
+              <button
+                key={k || "all"}
+                type="button"
+                onClick={() => pick(setSrc)(k)}
+                className="h-8 rounded-[9px] border text-[10.5px] font-semibold transition"
+                style={src === k ? { background: c, borderColor: c, color: "#0B0F19" } : { borderColor: "#2A3245", color: c }}
+              >
+                {l} {srcCount(k)}
+              </button>
+            ))}
+          </div>
+        )}
+
         {shown.length > 0 && (
           <div className="mt-2.5 flex items-center justify-between text-[10.5px] text-[#8B93A7]">
             <span>
@@ -215,7 +242,7 @@ function Saved() {
               <div
                 key={`${b.id}-${flip}`}
                 className={`vp-flip rounded-[14px] border bg-[#131927] px-3.5 py-3 transition-colors ${sel.has(b.id) ? "border-[#D9B55A88]" : "border-[#1F2636]"}`}
-                style={{ animationDelay: `${Math.min(i, 12) * 0.05}s` }}
+                style={{ animationDelay: `${Math.min(i, 12) * 0.05}s`, ...(hasWeb ? { borderLeft: `3px solid ${isWeb(b) ? "#4D8DFF" : "#4A5163"}` } : {}) }}
               >
                 <div className="flex items-center gap-3">
                   <button
@@ -235,7 +262,7 @@ function Saved() {
                     </span>
                     <span className="mt-1 flex items-center justify-between gap-2 text-[9.5px]">
                       <span className="truncate text-[#8B93A7]">
-                        <b className="font-semibold tracking-wider text-[#D9B55A]">{b.cnNo}</b> · {b.emirate} · <span className={b.labelPrintedAt ? "" : "text-[#D9B55A]"}>{b.labelPrintedAt ? "Printed" : "Not printed"}</span>
+                        <b className="font-semibold tracking-wider text-[#D9B55A]">{b.cnNo}</b> · {b.emirate} · {isWeb(b) && b.vendorRef ? <span className="text-[#7FA8F0]">#{b.vendorRef} · </span> : null}<span className={b.labelPrintedAt ? "" : "text-[#D9B55A]"}>{b.labelPrintedAt ? "Printed" : "Not printed"}</span>
                       </span>
                       <span className="shrink-0" style={{ color: st.color }}>{st.label}</span>
                     </span>
