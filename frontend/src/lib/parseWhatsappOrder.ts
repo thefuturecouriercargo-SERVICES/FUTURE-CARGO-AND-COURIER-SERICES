@@ -106,7 +106,7 @@ const WORD_NUM: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, fi
 const UNIT = String.raw`(?:pcs|pc|pieces?|pce|nos|no|numbers?|bottles?|btls?|btl|units?|packs?|pkts?|boxes|box|sets?|qty|quantity)`;
 const CUR = String.raw`(?:aed|dhs|dh|dirhams?|drhm)`;
 const SIZE_RE = /\b\d+(?:\.\d+)?\s*(?:ml|m\.l|ltr|l|g|gm|gms|grams?|kg|oz|cm|mm|inch|in)\b/gi;
-const ADDRESS_WORDS = /\b(dip|dic|dso|jafza|dafza|impz|tecom|dmcc|jvt|jvc|jlt|jbr|difc|street|st\.|road|rd|building|bldg|villa|flat|floor|room|near|tower|apartment|apt|block|plot|area|makani|behind|opposite|opp|office|shop|unit|suite|warehouse|store|house|home|gate|cluster|plaza|residence|residency|compound|mall|camp|hotel|school|hospital|clinic|masjid|mosque|signal|roundabout|parking|po\s*box|cent(?:er|re)|business\s+(?:cent(?:er|re)|bay|park)|show\s*-?room|shoroom|metro|station|market|souq|supermarket|hypermarket|pharmacy|bank|restaurant|cafe|cafeteria|stadium|college|university|academy|garage|workshop|labou?r|factory|nissan|toyota|lulu|carrefour|emirates\s*nbd|adcb)\b/i;
+const ADDRESS_WORDS = /\b(dip|dic|dso|jafza|dafza|impz|tecom|dmcc|jvt|jvc|jlt|jbr|difc|street|st\.|road|rd|building|bldg|villa|flat|floor|room|corridor|hallway|lobby|wing|level|mezzanine|basement|entrance|door|near|tower|apartment|apt|block|plot|area|makani|behind|opposite|opp|office|shop|unit|suite|warehouse|store|house|home|gate|cluster|plaza|residence|residency|compound|mall|camp|hotel|school|hospital|clinic|masjid|mosque|signal|roundabout|parking|po\s*box|cent(?:er|re)|business\s+(?:cent(?:er|re)|bay|park)|show\s*-?room|shoroom|metro|station|market|souq|supermarket|hypermarket|pharmacy|bank|restaurant|cafe|cafeteria|stadium|college|university|academy|garage|workshop|labou?r|factory|nissan|toyota|lulu|carrefour|emirates\s*nbd|adcb)\b/i;
 
 /** "2 × Akoya (AED 80)" — the label and order details read this back with splitItems(). */
 export function fmtItem(qty: number, name: string, price?: number): string {
@@ -618,7 +618,12 @@ export function parseWhatsappOrder(raw: string): ParsedOrder {
 
   // Name: first short line without digits that isn't an emirate word.
   if (!out.customerName) {
-    const idx = leftovers.findIndex(({ t: l }) => l.length <= 40 && !/\d/.test(l) && l.split(/\s+/).length <= 5 && !detectEmirate(l));
+    // Skip address lines ("Unique World Business Center"); a company name ("… Cargo Services LLC") may be longer.
+    const company = /\b(?:llc|l\.l\.c|trading|fze|fzco|fzc|fzllc|est|establishment|company|services|group|enterprises?|contracting|logistics|cargo)\b/i;
+    const nameOk = (l: string, strict: boolean) =>
+      l.length <= 50 && !/\d/.test(l) && (l.split(/\s+/).length <= 5 || company.test(l)) && !detectEmirate(l) && (!strict || (!ADDRESS_WORDS.test(l) && !isKnownArea(l)));
+    let idx = leftovers.findIndex(({ t }) => nameOk(t, true));
+    if (idx < 0) idx = leftovers.findIndex(({ t }) => nameOk(t, false) && t.split(/\s+/).length <= 5);
     if (idx >= 0) out.customerName = leftovers.splice(idx, 1)[0].t;
   }
   if (out.customerName) out.customerName = out.customerName.replace(/^(?:order\s+for|for|customer|name)\s*[:\-]?\s+/i, "").replace(/[,.\-–:]+$/, "").trim();
