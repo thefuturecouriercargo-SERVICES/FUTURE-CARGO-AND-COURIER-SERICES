@@ -1,7 +1,7 @@
 const CLS: Record<string, string> = {
   DELIVERED: "bg-delivered text-white",
   PENDING: "bg-pending text-white",
-  TRANSFER: "bg-transferred text-white",
+  TRANSFER: "bg-pending text-white",
   CANCELLED: "bg-cancelled text-white",
   AWAITING_PICKUP: "bg-pending-bg text-pending",
   REJECTED: "bg-cancelled-bg text-cancelled",

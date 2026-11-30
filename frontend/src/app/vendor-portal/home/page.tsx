@@ -24,9 +24,9 @@ interface SearchResponse {
 function Tile({ label, value, color, delay }: { label: string; value: number; color: string; delay: number }) {
   const v = useCountUp(value);
   return (
-    <div className="vp-in rounded-[14px] bg-[#131927] px-4 py-3" style={{ animationDelay: `${delay}s` }}>
+    <div className="vp-in rounded-[14px] bg-[#131927] px-4 py-2.5" style={{ animationDelay: `${delay}s` }}>
       <div className="text-[11px] text-[#8B93A7]">{label}</div>
-      <div className="mt-1 text-[20px] font-semibold tabular-nums" style={{ color }}>
+      <div className="mt-0.5 text-[19px] font-semibold tabular-nums" style={{ color }}>
         {fmtNumber(v)}
       </div>
     </div>
@@ -66,7 +66,7 @@ function StatusChart({ pending, delivered, cancelled }: { pending: number; deliv
   ];
 
   return (
-    <section className="vp-in mt-4 rounded-[18px] border border-[#1F2636] bg-[#131927] p-4" style={{ animationDelay: ".5s" }}>
+    <section className="vp-in mt-3 rounded-[18px] border border-[#1F2636] bg-[#131927] px-4 py-3" style={{ animationDelay: ".5s" }}>
       <div className="flex items-center gap-2">
         <span className="text-[14px] font-bold tracking-wide text-[#F2F4F8]">Delivery status</span>
         <span className="flex h-[22px] items-center gap-1.5 rounded-full bg-[#10291E] px-2 text-[10px] font-semibold text-[#34D399]">
@@ -74,9 +74,9 @@ function StatusChart({ pending, delivered, cancelled }: { pending: number; deliv
           Live
         </span>
       </div>
-      <div className="mt-3 flex items-center gap-4">
-        <div className="relative h-[132px] w-[132px] shrink-0">
-          <svg width="132" height="132" viewBox="0 0 132 132" role="img" aria-label={`${delivered} of ${total} delivered`}>
+      <div className="mt-2 flex items-center gap-4">
+        <div className="relative h-[112px] w-[112px] shrink-0">
+          <svg width="112" height="112" viewBox="0 0 132 132" role="img" aria-label={`${delivered} of ${total} delivered`}>
             <circle cx="66" cy="66" r="52" fill="none" stroke="#1F2636" strokeWidth="16" />
             <circle className="vp-br2" cx="66" cy="66" r="52" fill="none" stroke="#34D399" strokeWidth="16" strokeDasharray={`${seg(delivered)} ${C}`} transform="rotate(-90 66 66)" style={ring} />
             <circle className="vp-br1" cx="66" cy="66" r="52" fill="none" stroke="#F5B942" strokeWidth="16" strokeDasharray={`${seg(pending)} ${C}`} strokeDashoffset={-startP} transform="rotate(-90 66 66)" style={ring} />
@@ -89,7 +89,7 @@ function StatusChart({ pending, delivered, cancelled }: { pending: number; deliv
         </div>
         <div className="min-w-0 flex-1">
           {rows.map((r, i) => (
-            <div key={r.label} className={`flex items-center gap-2.5 py-2 ${i ? "border-t border-[#1F2636]" : ""}`}>
+            <div key={r.label} className={`flex items-center gap-2.5 py-1.5 ${i ? "border-t border-[#1F2636]" : ""}`}>
               <span className={`${r.br} h-2.5 w-2.5 shrink-0 rounded-[3px]`} style={{ background: r.color }} />
               <span className="flex-1 text-[11px] tracking-wide text-[#B7BECC]">{r.label}</span>
               <span key={r.bump ? bump : 0} className={`${r.bump && bump ? "vp-bump" : ""} text-[15px] font-semibold tabular-nums`} style={{ color: r.color }}>
@@ -197,7 +197,7 @@ function Home() {
         </div>
       )}
 
-      <div className="vp-in mt-5 flex items-baseline justify-between" style={{ animationDelay: ".08s" }}>
+      <div className="vp-in mt-4 flex items-baseline justify-between" style={{ animationDelay: ".08s" }}>
         <h1 className="text-[18px] font-semibold text-[#F2F4F8]">Today</h1>
         <span className="text-[11px] text-[#8B93A7]">{data ? fmtDateLong(data.date) : ""}</span>
       </div>
@@ -206,7 +206,7 @@ function Home() {
         <p className="mt-4 text-sm text-[#8B93A7]">Loading…</p>
       ) : (
         <>
-          <div className="mt-3 grid grid-cols-2 gap-2">
+          <div className="mt-2.5 grid grid-cols-2 gap-2">
             {tiles.map((t, i) => (
               <Tile key={t.label} label={t.label} value={t.value} color={t.color} delay={0.14 + i * 0.06} />
             ))}

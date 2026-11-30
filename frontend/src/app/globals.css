@@ -833,5 +833,7 @@ html:has(.vp-app), body:has(.vp-app) { overflow: hidden; overscroll-behavior: no
 .vp-scroll::-webkit-scrollbar { display: none; }
 .vp-app { -webkit-tap-highlight-color: transparent; }
 /* Page heading block that stays put while the list under it scrolls */
-.vp-sticky { position: sticky; top: 0; z-index: 10; margin: -1rem -1rem 0; padding: 1rem 1rem 0.75rem; background: rgb(var(--c-paper)); }
+.vp-sticky { position: sticky; top: 0; z-index: 10; margin: -1rem -1rem 0.25rem; padding: 1rem 1rem 0.75rem; background: rgb(var(--c-paper)); }
+/* soft fade so cards slide under the heading instead of being cut off */
+.vp-sticky::after { content: ""; position: absolute; left: 0; right: 0; bottom: -14px; height: 14px; background: linear-gradient(rgb(var(--c-paper)), rgb(var(--c-paper) / 0)); pointer-events: none; }
 @media (min-width: 768px) { .vp-sticky { margin: -1rem -2rem 0; padding-left: 2rem; padding-right: 2rem; } }

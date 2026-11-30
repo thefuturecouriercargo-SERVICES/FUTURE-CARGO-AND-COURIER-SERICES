@@ -45,10 +45,10 @@ export default function VendorNav({ inFlow = false }: { inFlow?: boolean }) {
       {!inFlow && <style>{`body{padding-bottom:calc(${onNew ? 80 : 150}px + env(safe-area-inset-bottom))}`}</style>}
       <div className={`${inFlow ? "relative shrink-0" : "fixed inset-x-0 bottom-0"} z-30 border-t border-[#1A2030] bg-[#0B0F19]/95 backdrop-blur`} style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
         {!onNew && (
-          <div className="mx-auto max-w-xl px-4 pt-3">
+          <div className="mx-auto max-w-xl px-4 pt-2.5">
             <Link
               href="/vendor-portal/consignments"
-              className="vp-press flex h-[52px] items-center justify-center gap-2 rounded-2xl bg-[#D9B55A] text-[15px] font-semibold text-[#0B0F19]"
+              className="vp-press flex h-[48px] items-center justify-center gap-2 rounded-2xl bg-[#D9B55A] text-[15px] font-semibold text-[#0B0F19]"
             >
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
                 <path d="M12 5v14M5 12h14" />
@@ -65,7 +65,7 @@ export default function VendorNav({ inFlow = false }: { inFlow?: boolean }) {
                 key={t.href}
                 href={t.href}
                 aria-current={active ? "page" : undefined}
-                className={`flex h-[64px] flex-col items-center justify-center gap-1 text-[11px] transition ${active ? "font-semibold text-[#F2F4F8]" : "text-[#8B93A7] hover:text-white"}`}
+                className={`flex h-[58px] flex-col items-center justify-center gap-1 text-[11px] transition ${active ? "font-semibold text-[#F2F4F8]" : "text-[#8B93A7] hover:text-white"}`}
               >
                 <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={active ? "#D9B55A" : "currentColor"} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
                   <path d={ICON[t.icon]} />

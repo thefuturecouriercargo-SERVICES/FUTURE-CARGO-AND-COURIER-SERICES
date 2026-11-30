@@ -22,8 +22,9 @@ export default function VendorShell({ children }: { children: React.ReactNode })
       <div className="shrink-0">
         <VendorHeader name={vendor.name} onLogout={logout} />
       </div>
-      <main className="vp-scroll min-h-0 flex-1 overflow-y-auto overscroll-none px-4 pb-6 pt-4 md:px-8">
-        <div className="mx-auto max-w-5xl">{children}</div>
+      <main className="vp-scroll min-h-0 flex-1 overflow-y-auto overscroll-none px-4 md:px-8">
+        {/* top/bottom space lives inside the scroller (not on it) so sticky headings sit flush under the header */}
+        <div className="mx-auto max-w-5xl pb-4 pt-4">{children}</div>
       </main>
       <VendorNav inFlow />
     </div>

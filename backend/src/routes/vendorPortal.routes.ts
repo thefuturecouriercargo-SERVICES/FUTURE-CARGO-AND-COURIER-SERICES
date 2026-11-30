@@ -18,6 +18,31 @@ import { phoneHistory } from "../lib/customerRisk";
 const router = Router();
 router.use(authenticateVendor);
 
+// Vendors never see "Transfer" (a driver-to-driver handover is internal) — every
+// Transfer order is shown to them as Pending. Rewrites all vendor-portal replies.
+function hideTransfer(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(hideTransfer);
+  if (v && typeof v === "object" && !(v instanceof Date)) {
+    const src = v as Record<string, unknown>;
+    const out: Record<string, unknown> = {};
+    for (const [k, val] of Object.entries(src)) {
+      if (k === "transfers" || k === "transferred") continue;
+      out[k] = k === "status" && val === "TRANSFER" ? "PENDING" : hideTransfer(val);
+    }
+    // Fold any separate Transfer count into Pending.
+    if (typeof src.transferred === "number" && typeof src.pending === "number") {
+      out.pending = (src.pending as number) + (src.transferred as number);
+    }
+    return out;
+  }
+  return v;
+}
+router.use((_req, res, next) => {
+  const json = res.json.bind(res);
+  res.json = (body?: unknown) => json(hideTransfer(body));
+  next();
+});
+
 // Before saving a booking: has this customer phone refused (RTO) parcels before?
 // Counts only — vendors never see other vendors' names or CNs.
 router.get(
@@ -48,7 +73,11 @@ router.get(
         ...(req.query.to ? { lte: parseDateParam(req.query.to as string) } : {}),
       };
     }
-    if (req.query.status) where.status = req.query.status as string;
+    if (req.query.status) {
+      const st = req.query.status as string;
+      // Pending includes Transfer (vendors don't see Transfer).
+      where.status = st === "PENDING" ? { in: ["PENDING", "TRANSFER"] } : st;
+    }
     if (req.query.cn) {
       const cnNum = Number(req.query.cn);
       if (!Number.isNaN(cnNum)) where.cnNo = cnNum;
