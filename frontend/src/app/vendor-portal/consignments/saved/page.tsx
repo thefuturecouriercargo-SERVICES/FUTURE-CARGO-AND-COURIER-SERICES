@@ -11,8 +11,7 @@ import OrderDetails from "@/components/OrderDetails";
 import { Booking } from "@/types";
 import { useLiveRefresh } from "@/lib/useLiveRefresh";
 
-type Status = "" | "AWAITING_PICKUP" | "ACCEPTED" | "REJECTED" | "UNPRINTED";
-type Source = "ALL" | "MANUAL" | "WEBSITE";
+type Status = "AWAITING_PICKUP" | "ACCEPTED" | "";
 
 const dubaiDay = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "Asia/Dubai" });
 const todayStr = () => dubaiDay(new Date().toISOString());
@@ -39,16 +38,13 @@ const Ico = ({ d, s = 14 }: { d: string; s?: number }) => (
 );
 const PRINT = "M7 9V3h10v6M7 17H4v-7h16v7h-3M7 14h10v7H7z";
 const mini = "inline-flex h-[30px] items-center gap-1.5 rounded-[8px] border border-[#2A3245] px-2.5 text-[10px] font-semibold text-[#D9B55A]";
-const chip = (on: boolean) =>
-  `h-[32px] shrink-0 rounded-[9px] border px-3 text-[10px] font-semibold transition ${on ? "border-[#D9B55A] bg-[#D9B55A] text-[#0B0F19]" : "border-[#1F2636] bg-[#131927] text-[#B7BECC]"}`;
-
 function Saved() {
   const { vendor } = useVendorAuth();
   const router = useRouter();
   const [bookings, setBookings] = useState<Booking[] | null>(null);
   const [date, setDate] = useState(todayStr());
-  const [status, setStatus] = useState<Status>("");
-  const [source, setSource] = useState<Source>("ALL");
+  const [status, setStatus] = useState<Status>("AWAITING_PICKUP");
+  const [sel, setSel] = useState<Set<string>>(new Set());
   const [q, setQ] = useState("");
   const [openId, setOpenId] = useState<string | null>(null);
   const [error, setError] = useState("");
@@ -72,14 +68,21 @@ function Saved() {
         .sort((x, y) => (x.createdAt < y.createdAt ? 1 : -1)), // newest first
     [bookings, search, date]
   );
-  const bySource = dayList.filter((b) => (source === "ALL" ? true : source === "WEBSITE" ? isWeb(b) : !isWeb(b)));
-  const shown = bySource.filter((b) => (status === "UNPRINTED" ? !b.labelPrintedAt : status ? b.status === status : true));
-  const sum = (l: Booking[]) => l.reduce((s, b) => s + b.codAmount, 0);
-  const count = (st: Status) => bySource.filter((b) => (st === "UNPRINTED" ? !b.labelPrintedAt : st ? b.status === st : true)).length;
-  const unprinted = shown.filter((b) => !b.labelPrintedAt);
+  const shown = dayList.filter((b) => (status ? b.status === status : true));
+  const sum = (l: Booking[]) => l.reduce((t, b) => t + b.codAmount, 0);
+  const count = (st: Status) => dayList.filter((b) => (st ? b.status === st : true)).length;
+  const picked = shown.filter((b) => sel.has(b.id));
+  const toggle = (id: string) =>
+    setSel((cur) => {
+      const n = new Set(cur);
+      if (n.has(id)) n.delete(id);
+      else n.add(id);
+      return n;
+    });
 
   const pick = <T,>(setter: (v: T) => void) => (v: T) => {
     setter(v);
+    setSel(new Set());
     setFlip((f) => f + 1);
   };
   const print = (ids: string[]) => ids.length && router.push(`/vendor-portal/labels?ids=${ids.join(",")}`);
@@ -95,8 +98,6 @@ function Saved() {
     }
   }
 
-  const web = dayList.filter(isWeb);
-  const man = dayList.filter((b) => !isWeb(b));
 
   return (
     <div className="mx-auto max-w-xl">
@@ -141,39 +142,34 @@ function Saved() {
           )}
         </label>
 
-        <div className="vp-scroll -mx-4 mt-2.5 flex gap-1.5 overflow-x-auto px-4">
+        <div className="mt-2.5 grid grid-cols-3 gap-1 rounded-[12px] bg-[#131927] p-1">
           {([
-            ["ALL", `All · AED ${fmtNumber(sum(dayList))}`],
-            ["MANUAL", `Manual ${man.length} · AED ${fmtNumber(sum(man))}`],
-            ["WEBSITE", `Website ${web.length} · AED ${fmtNumber(sum(web))}`],
-          ] as [Source, string][]).map(([k, l]) => (
-            <button key={k} type="button" onClick={() => pick(setSource)(k)} className={chip(source === k)}>{l}</button>
-          ))}
-        </div>
-        <div className="vp-scroll -mx-4 mt-1.5 flex gap-1.5 overflow-x-auto px-4">
-          {([
-            ["", "All"],
             ["AWAITING_PICKUP", "Awaiting"],
             ["ACCEPTED", "Picked up"],
-            ["REJECTED", "Rejected"],
-            ["UNPRINTED", "Not printed"],
+            ["", "All"],
           ] as [Status, string][]).map(([k, l]) => (
-            <button key={k || "all"} type="button" onClick={() => pick(setStatus)(k)} className={chip(status === k)}>{l} {count(k)}</button>
+            <button
+              key={k || "all"}
+              type="button"
+              onClick={() => pick(setStatus)(k)}
+              className={`h-9 rounded-[9px] text-[10.5px] font-semibold transition ${status === k ? "bg-[#D9B55A] text-[#0B0F19]" : "text-[#8B93A7]"}`}
+            >
+              {l} {count(k)}
+            </button>
           ))}
         </div>
 
         {shown.length > 0 && (
-          <div className="mt-2.5 grid grid-cols-2 gap-2">
-            <button type="button" onClick={() => print(shown.map((b) => b.id))} className="vp-press flex h-10 items-center justify-center gap-2 rounded-[11px] bg-[#D9B55A] text-[11px] font-semibold text-[#0B0F19]">
-              <Ico d={PRINT} /> Print all ({shown.length})
-            </button>
+          <div className="mt-2.5 flex items-center justify-between text-[10.5px] text-[#8B93A7]">
+            <span>
+              {shown.length} · AED {fmtNumber(sum(shown))}
+            </span>
             <button
               type="button"
-              disabled={!unprinted.length}
-              onClick={() => print(unprinted.map((b) => b.id))}
-              className="flex h-10 items-center justify-center gap-2 rounded-[11px] border border-[#2A3245] text-[11px] font-semibold text-[#D9B55A] disabled:opacity-40"
+              onClick={() => setSel(picked.length === shown.length ? new Set() : new Set(shown.map((b) => b.id)))}
+              className="font-semibold text-[#D9B55A]"
             >
-              <Ico d={PRINT} /> New only ({unprinted.length})
+              {picked.length === shown.length ? "Clear all" : "Select all"}
             </button>
           </div>
         )}
@@ -193,30 +189,40 @@ function Saved() {
             return (
               <div
                 key={`${b.id}-${flip}`}
-                className="vp-flip rounded-[14px] border border-[#1F2636] bg-[#131927] px-3.5 py-3"
+                className={`vp-flip rounded-[14px] border bg-[#131927] px-3.5 py-3 transition-colors ${sel.has(b.id) ? "border-[#D9B55A88]" : "border-[#1F2636]"}`}
                 style={{ animationDelay: `${Math.min(i, 12) * 0.05}s` }}
               >
-                <button type="button" onClick={() => setOpenId(open ? null : b.id)} className="block w-full text-left">
-                  <span className="flex items-center justify-between">
-                    <span className="text-[14px] font-bold tracking-wider text-[#D9B55A]">{b.cnNo}</span>
-                    <span className="text-[13px] font-semibold text-[#F2F4F8]">AED {fmtNumber(b.codAmount)}</span>
-                  </span>
-                  <span className="mt-1.5 flex items-center justify-between gap-2 text-[11px]">
-                    <span className="min-w-0 truncate text-[#F2F4F8]">
-                      {b.customerName} <span className="text-[#8B93A7]">· {b.emirate}</span>
+                <div className="flex items-center gap-3">
+                  <button
+                    type="button"
+                    role="checkbox"
+                    aria-checked={sel.has(b.id)}
+                    aria-label={`Select CN ${b.cnNo}`}
+                    onClick={() => toggle(b.id)}
+                    className={`flex h-[24px] w-[24px] shrink-0 items-center justify-center rounded-[7px] border-[1.5px] transition ${sel.has(b.id) ? "border-[#D9B55A] bg-[#D9B55A] text-[#0B0F19]" : "border-[#2A3245] text-transparent"}`}
+                  >
+                    <Ico d="M5 12l5 5 9-10" s={14} />
+                  </button>
+                  <button type="button" onClick={() => setOpenId(open ? null : b.id)} className="min-w-0 flex-1 text-left">
+                    <span className="flex items-center justify-between gap-2">
+                      <span className="truncate text-[12.5px] font-medium text-[#F2F4F8]">{b.customerName}</span>
+                      <span className="shrink-0 text-[12.5px] font-semibold text-[#F2F4F8]">AED {fmtNumber(b.codAmount)}</span>
                     </span>
-                    <span className="shrink-0 rounded-[6px] px-1.5 py-0.5 text-[9px] font-bold" style={{ color: st.color, background: st.bg }}>{st.label}</span>
-                  </span>
-                </button>
+                    <span className="mt-1 flex items-center justify-between gap-2 text-[9.5px]">
+                      <span className="truncate text-[#8B93A7]">
+                        <b className="font-semibold tracking-wider text-[#D9B55A]">{b.cnNo}</b> · {b.emirate} · <span className={b.labelPrintedAt ? "" : "text-[#D9B55A]"}>{b.labelPrintedAt ? "Printed" : "Not printed"}</span>
+                      </span>
+                      <span className="shrink-0" style={{ color: st.color }}>{st.label}</span>
+                    </span>
+                  </button>
+                </div>
                 {b.status === "REJECTED" && b.rejectReason && <p className="mt-1 text-[10px] text-[#F87171]">{b.rejectReason}</p>}
-                <div className="mt-2.5 flex flex-wrap items-center gap-1.5">
+                {open && (
+                <div className="vp-in-b mt-2.5 flex flex-wrap items-center gap-1.5 pl-9">
                   <button type="button" onClick={() => print([b.id])} className={mini}><Ico d={PRINT} s={13} /> Label</button>
                   {waiting && (
                     <Link href={`/vendor-portal/consignments?edit=${b.id}`} className={mini}><Ico d="M4 20h4L19 9l-4-4L4 16z" s={13} /> Edit</Link>
                   )}
-                  <button type="button" onClick={() => setOpenId(open ? null : b.id)} className={mini}>
-                    <Ico d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 9.5a2.5 2.5 0 1 0 0 5a2.5 2.5 0 1 0 0-5" s={13} /> {open ? "Hide" : "View"}
-                  </button>
                   {b.hasPhoto && (
                     <a href={`/api/vendor-portal/bookings/${b.id}/photo${vendorTabToken() ? `?vt=${encodeURIComponent(vendorTabToken()!)}` : ""}`} target="_blank" rel="noreferrer" className={mini}>Photo</a>
                   )}
@@ -226,8 +232,9 @@ function Saved() {
                   {isWeb(b) && b.webStatus && (
                     <span title="Status on your website" className={`rounded-[6px] px-1.5 py-0.5 text-[9px] font-bold ${b.webStatus === "completed" ? "bg-[#10291E] text-[#34D399]" : "bg-[#2A2414] text-[#D9B55A]"}`}>Web: {b.webStatus}</span>
                   )}
-                  <span className="ml-auto text-[9px] text-[#8B93A7]">{b.labelPrintedAt ? (waiting ? "Printed · ask us to cancel" : "Label printed") : "Not printed"}</span>
+                  {waiting && b.labelPrintedAt && <span className="ml-auto text-[9px] text-[#8B93A7]">Printed · ask us to cancel</span>}
                 </div>
+                )}
                 {open && (
                   <div className="vp-in-b mt-3 rounded-[12px] bg-[#0F1420] p-3">
                     <OrderDetails booking={b} cnNo={b.cnNo} vendorName={b.vendor.name} />
@@ -238,6 +245,18 @@ function Saved() {
           })}
         </div>
       )}
+
+      {/* Ticked ones → print their labels together */}
+      {picked.length > 0 && (
+        <div className="vp-in-b fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+132px)] z-40 mx-auto flex max-w-xl items-center gap-2.5 rounded-[16px] border-[1.5px] border-[#D9B55A] bg-[#131927] py-2.5 pl-4 pr-2.5 shadow-2xl shadow-black/60">
+          <span className="flex-1 text-[12px] font-semibold text-[#F2F4F8]">{picked.length} selected</span>
+          <button type="button" onClick={() => setSel(new Set())} className={`${mini} text-[#8B93A7]`}>Clear</button>
+          <button type="button" onClick={() => print(picked.map((b) => b.id))} className="vp-press flex h-10 items-center gap-2 rounded-[11px] bg-[#D9B55A] px-3.5 text-[11px] font-semibold text-[#0B0F19]">
+            <Ico d={PRINT} /> Print labels
+          </button>
+        </div>
+      )}
+      {picked.length > 0 && <div className="h-16" />}
     </div>
   );
 }
