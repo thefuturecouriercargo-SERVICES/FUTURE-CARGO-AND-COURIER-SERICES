@@ -79,7 +79,7 @@ function NewConsignment() {
   const roll = saved ? (saved.k % 2 ? "vp-roll-a" : "vp-roll-b") : "";
 
   return (
-    <div className="mx-auto flex max-w-xl flex-col gap-3">
+    <div className="mx-auto flex max-w-xl flex-col gap-3 lg:max-w-2xl lg:pt-2">
       <div className="flex items-center justify-between">
         <h1 className="text-[18px] font-semibold text-[#F2F4F8]">{editing ? "Edit consignment" : "New consignment"}</h1>
         {stop.active ? (
@@ -125,7 +125,7 @@ function NewConsignment() {
 
       {/* "Saved" message — rises above the bar, then goes */}
       {saved && (
-        <div key={saved.k} className="vp-toast pointer-events-none fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+76px)] z-40 mx-auto flex h-12 max-w-xl items-center gap-2.5 rounded-[14px] border border-[#34D39966] bg-[#10291E] px-3.5 text-[12px] font-semibold text-[#34D399]">
+        <div key={saved.k} className="vp-toast pointer-events-none fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+76px)] z-40 lg:bottom-6 lg:left-[calc(15rem+1rem)] mx-auto flex h-12 max-w-xl items-center gap-2.5 rounded-[14px] border border-[#34D39966] bg-[#10291E] px-3.5 text-[12px] font-semibold text-[#34D399]">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
             <path className="vp-draw" d="M5 12l5 5 9-10" />
           </svg>

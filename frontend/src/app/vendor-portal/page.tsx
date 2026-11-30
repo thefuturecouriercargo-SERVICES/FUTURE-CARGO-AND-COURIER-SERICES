@@ -66,7 +66,7 @@ function Account() {
     : [];
 
   return (
-    <div className="mx-auto max-w-xl">
+    <div className="mx-auto max-w-xl lg:max-w-3xl">
       <div className="vp-sticky">
         <h1 className="text-[20px] font-semibold text-[#F2F4F8]">Account</h1>
         <div className="mt-4">

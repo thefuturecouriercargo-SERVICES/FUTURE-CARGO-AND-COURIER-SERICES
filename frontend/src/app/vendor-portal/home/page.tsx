@@ -20,6 +20,7 @@ interface SearchResponse {
     emirate: string;
     remarks?: string | null;
     resolvedAt?: string | null;
+    createdAt?: string | null;
     booking?: OrderBookingDetails | null;
     employee?: { name: string; isAgent?: boolean } | null;
   }[];
@@ -199,6 +200,8 @@ function Home() {
           booking: b,
           track: true,
           holder: null,
+          enteredAt: b.createdAt,
+          vendorName: vendor?.name,
           when: b.status === "REJECTED" ? "Rejected" : `Entered ${hhmm(b.createdAt)}`,
         }));
         const list: VendorCardItem[] = [
@@ -215,6 +218,9 @@ function Home() {
             booking: o.booking,
             track: true,
             holder: o.employee ?? null,
+            enteredAt: o.createdAt,
+            resolvedAt: o.resolvedAt,
+            vendorName: vendor?.name,
             when:
               o.status === "DELIVERED" ? `Delivered ${hhmm(o.resolvedAt)}`.trim() : o.status === "CANCELLED" ? `Cancelled ${hhmm(o.resolvedAt)}`.trim() : "On the way",
           })),
@@ -243,7 +249,7 @@ function Home() {
     : [];
 
   return (
-    <div className="relative mx-auto max-w-xl">
+    <div className="relative mx-auto max-w-xl lg:max-w-5xl">
       <label className="vp-search vp-in flex h-[50px] items-center gap-2.5 rounded-[14px] border-[1.5px] border-[#D9B55A] bg-[#131927] px-4 text-[#D9B55A] transition">
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
           <circle cx="11" cy="11" r="7" />
@@ -284,13 +290,17 @@ function Home() {
         <div className="mt-3"><VendorSkeleton rows={6} tiles /></div>
       ) : (
         <>
-          <div className="mt-2.5 grid grid-cols-2 gap-2">
-            {tiles.map((t, i) => (
-              <Tile key={t.label} label={t.label} value={t.value} color={t.color} delay={0.14 + i * 0.06} />
-            ))}
+          <div className="lg:mt-2.5 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4">
+            <div className="mt-2.5 grid grid-cols-2 gap-2 lg:mt-0">
+              {tiles.map((t, i) => (
+                <Tile key={t.label} label={t.label} value={t.value} color={t.color} delay={0.14 + i * 0.06} />
+              ))}
+            </div>
+            <div className="lg:[&>section]:mt-0">
+              <StatusChart pending={s!.pending} delivered={s!.delivered} cancelled={s!.cancelled} />
+              {week && <WeekBoxes days={week} />}
+            </div>
           </div>
-          <StatusChart pending={s!.pending} delivered={s!.delivered} cancelled={s!.cancelled} />
-          {week && <WeekBoxes days={week} />}
         </>
       )}
     </div>

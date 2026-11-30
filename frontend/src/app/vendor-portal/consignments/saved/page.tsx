@@ -125,7 +125,7 @@ function Saved() {
 
 
   return (
-    <div className="mx-auto max-w-xl">
+    <div className="mx-auto max-w-xl lg:max-w-5xl">
       <div className="vp-sticky">
         <div className="flex items-center gap-3">
           <Link href="/vendor-portal/consignments" aria-label="Back to new consignment" className="flex h-9 w-9 items-center justify-center rounded-[10px] bg-[#131927] text-[#F2F4F8]">
@@ -206,7 +206,7 @@ function Saved() {
       ) : shown.length === 0 ? (
         <p className="py-10 text-center text-[12px] text-[#8B93A7]">{search ? `Nothing found for “${q.trim()}”.` : "No consignments here for this day."}</p>
       ) : (
-        <div className="flex flex-col gap-2">
+        <div className="flex flex-col gap-2 lg:grid lg:grid-cols-2 lg:items-start lg:gap-3">
           {shown.map((b, i) => {
             const st = statusOf(b);
             const open = openId === b.id;
@@ -273,7 +273,7 @@ function Saved() {
 
       {/* Ticked ones → print their labels together */}
       {picked.length > 0 && (
-        <div className="vp-in-b fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+132px)] z-40 mx-auto flex max-w-xl items-center gap-2.5 rounded-[16px] border-[1.5px] border-[#D9B55A] bg-[#131927] py-2.5 pl-4 pr-2.5 shadow-2xl shadow-black/60">
+        <div className="vp-in-b fixed inset-x-4 bottom-[calc(env(safe-area-inset-bottom)+132px)] z-40 mx-auto flex max-w-xl lg:bottom-6 lg:left-[calc(15rem+1rem)] items-center gap-2.5 rounded-[16px] border-[1.5px] border-[#D9B55A] bg-[#131927] py-2.5 pl-4 pr-2.5 shadow-2xl shadow-black/60">
           <span className="min-w-0 flex-1">
             <span className="block text-[12px] font-semibold text-[#F2F4F8]">{picked.length} selected</span>
             <button type="button" onClick={() => setSel(new Set())} className="text-[9.5px] text-[#8B93A7]">Clear</button>

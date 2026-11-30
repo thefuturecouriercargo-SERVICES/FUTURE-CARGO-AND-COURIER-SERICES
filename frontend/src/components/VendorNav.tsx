@@ -21,7 +21,7 @@ const TABS = [
 ];
 
 /** Bottom bar on every vendor portal page: New consignment button + Home · Orders · Daily · Account. */
-export default function VendorNav({ inFlow = false }: { inFlow?: boolean }) {
+export default function VendorNav({ inFlow = false, side = false }: { inFlow?: boolean; side?: boolean }) {
   const path = usePathname();
   // Customer-link tab only for shops that have it (e.g. ZZAISHA), with the count of new requests.
   const [req, setReq] = useState<{ enabled: boolean; count: number }>({ enabled: false, count: 0 });
@@ -38,6 +38,37 @@ export default function VendorNav({ inFlow = false }: { inFlow?: boolean }) {
     ? [...TABS.slice(0, 3), { href: "/vendor-portal/requests", label: `Requests${req.count ? ` (${req.count})` : ""}`, icon: "requests" }, ...TABS.slice(3)]
     : TABS;
   const onNew = path === "/vendor-portal/consignments" || path === "/vendor-portal/labels";
+
+  // Desktop: the same tabs as a left sidebar, New consignment on top.
+  if (side) {
+    return (
+      <nav aria-label="Vendor portal" className="flex flex-col gap-1.5 p-4">
+        <Link href="/vendor-portal/consignments" className={`vp-press mb-3 flex h-12 items-center justify-center gap-2 rounded-2xl text-[14px] font-semibold ${path === "/vendor-portal/consignments" ? "border border-[#D9B55A] text-[#D9B55A]" : "bg-[#D9B55A] text-[#0B0F19]"}`}>
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
+            <path d="M12 5v14M5 12h14" />
+          </svg>
+          New consignment
+        </Link>
+        {[...tabs, { href: "/vendor-portal/consignments/saved", label: "Saved consignments", icon: "orders" }].map((t) => {
+          const active = path === t.href;
+          return (
+            <Link
+              key={t.href}
+              href={t.href}
+              aria-current={active ? "page" : undefined}
+              className={`flex h-11 items-center gap-3 rounded-xl px-3 text-[12.5px] transition ${active ? "bg-[#131927] font-semibold text-[#F2F4F8]" : "text-[#8B93A7] hover:bg-[#0F1420] hover:text-white"}`}
+            >
+              <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke={active ? "#D9B55A" : "currentColor"} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                <path d={ICON[t.icon]} />
+              </svg>
+              {t.label}
+              {active && <span className="ml-auto h-5 w-1 rounded-full bg-[#D9B55A]" />}
+            </Link>
+          );
+        })}
+      </nav>
+    );
+  }
 
   return (
     <>

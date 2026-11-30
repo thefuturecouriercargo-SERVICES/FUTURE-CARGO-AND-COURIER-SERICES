@@ -21,6 +21,9 @@ export interface VendorCardItem {
   holder?: { name: string; isAgent?: boolean } | null;
   /** Short time line under the name, e.g. "Delivered 2:14 PM". */
   when?: string | null;
+  enteredAt?: string | null;
+  resolvedAt?: string | null;
+  vendorName?: string | null;
 }
 
 export interface DayOrder {
@@ -103,37 +106,79 @@ const STATUS: Record<string, { label: string; color: string }> = {
 };
 
 
-const TRACK_COLOR: Record<string, string> = { AWAITING: "#D9B55A", DRIVER: "#7FA8F0", DELIVERED: "#34D399", CANCELLED: "#F87171" };
+const ST_GOLD = "#D9B55A", ST_GREEN = "#34D399", ST_RED = "#F87171", ST_DIM = "#2A3245";
+const shortWhen = (iso?: string | null) =>
+  iso ? `${new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Dubai" })} · ${new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit", timeZone: "Asia/Dubai" })}` : "";
 
-/** Awaiting → With driver → Delivered (or Cancelled): line fills step by step, current dot pulses. */
-export function StatusTrack({ status, delay = 0 }: { status: string; delay?: number }) {
-  const end = status === "CANCELLED" || status === "REJECTED" ? "CANCELLED" : "DELIVERED";
-  const step = status === "AWAITING_PICKUP" ? 0 : status === "DELIVERED" || status === "CANCELLED" ? 2 : status === "REJECTED" ? 0 : 1;
-  const keys = ["AWAITING", "DRIVER", end];
-  const labels = ["Awaiting", "With driver", status === "REJECTED" ? "Rejected" : end === "CANCELLED" ? "Cancelled" : "Delivered"];
-  const cur = status === "REJECTED" ? "#F87171" : TRACK_COLOR[keys[step]];
+type StepKind = "done" | "now" | "todo" | "good" | "bad";
+function Step({ kind, label, sub, delay, color }: { kind: StepKind; label: string; sub: string; delay: number; color: string }) {
+  const filled = kind === "done" || kind === "good" || kind === "bad";
   return (
-    <div className="relative flex px-0.5" aria-label={`Status: ${labels[step]}`}>
-      <div className="absolute left-2 right-2 top-[6px] h-[2px] bg-[#1F2636]" />
-      {step > 0 && (
-        <div
-          className="vp-track-fill absolute left-2 top-[6px] h-[2px]"
-          style={{ width: step === 2 ? "calc(100% - 16px)" : "calc(50% - 8px)", background: `linear-gradient(90deg, #D9B55A, ${cur})`, animationDelay: `${delay + 0.15}s`, animationDuration: `${0.35 * step + 0.2}s` }}
-        />
-      )}
-      {labels.map((l, i) => {
-        const on = i <= step;
-        const c = i === step ? cur : on ? TRACK_COLOR[keys[i]] : "#2A3245";
-        return (
-          <div key={l} className={`relative z-[1] flex flex-1 flex-col gap-1 ${i === 0 ? "items-start" : i === 2 ? "items-end" : "items-center"}`}>
-            <span
-              className={`vp-step block h-[14px] w-[14px] rounded-full border-2 ${i === step ? "vp-step-now" : ""}`}
-              style={{ borderColor: c, background: on ? c : "#0F1420", animationDelay: `${delay + 0.2 + i * 0.3}s`, ["--pc" as string]: `${c}88` }}
-            />
-            <span className="text-[8.5px]" style={{ color: on ? c : "#6B7385", fontWeight: i === step ? 600 : 500 }}>{l}</span>
-          </div>
-        );
-      })}
+    <div className="relative z-[1] flex w-[84px] shrink-0 flex-col items-center gap-1.5 text-center">
+      <span
+        className={`vp-st-pop relative flex h-7 w-7 items-center justify-center rounded-full border-2 ${kind === "now" ? "vp-st-ring" : ""} ${kind === "bad" ? "vp-st-shake" : ""}`}
+        style={{ borderColor: color, background: filled ? color : "transparent", animationDelay: `${delay}s${kind === "now" || kind === "bad" ? `, ${delay + 0.5}s` : ""}` }}
+      >
+        {kind === "good" && <span className="vp-st-burst absolute -inset-0.5 rounded-full border-2" style={{ borderColor: color, animationDelay: `${delay + 0.3}s` }} />}
+        {(kind === "done" || kind === "good") && (
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0B0F19" strokeWidth="3.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+            <path className="vp-st-draw" d="M5 12l5 5 9-10" style={{ animationDelay: `${delay + 0.3}s` }} />
+          </svg>
+        )}
+        {kind === "bad" && (
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#0B0F19" strokeWidth="3.2" strokeLinecap="round" aria-hidden>
+            <path className="vp-st-draw" d="M6 6l12 12M18 6L6 18" style={{ animationDelay: `${delay + 0.3}s` }} />
+          </svg>
+        )}
+        {kind === "now" && <span className="vp-st-blink h-[9px] w-[9px] rounded-full" style={{ background: color }} />}
+      </span>
+      <span className="vp-st-txt text-[10px] font-bold leading-tight" style={{ color: kind === "todo" ? "#6B7385" : kind === "done" ? "#F2F4F8" : color, animationDelay: `${delay}s` }}>
+        {label}
+      </span>
+      <span className="vp-st-txt -mt-1 max-w-full truncate text-[8.5px] text-[#8B93A7]" style={{ animationDelay: `${delay}s` }}>
+        {sub}
+      </span>
+    </div>
+  );
+}
+function StepLine({ on, color, delay }: { on: boolean; color: string; delay: number }) {
+  return (
+    <div className="relative mt-[13px] h-[2px] flex-1 overflow-hidden rounded bg-[#2A3245]">
+      {on && <div className="vp-st-line absolute inset-0" style={{ background: color, animationDelay: `${delay}s` }} />}
+    </div>
+  );
+}
+
+/**
+ * Entered → Awaiting pickup / With driver / With agent → Delivered (or Cancelled).
+ * Animated like the admin search popup: ticks draw, lines fill, current step pulses,
+ * delivered bursts green, cancelled shakes red.
+ */
+export function StatusTrack({ item }: { item: VendorCardItem }) {
+  const s = item.status;
+  const awaiting = s === "AWAITING_PICKUP";
+  const rejected = s === "REJECTED";
+  const delivered = s === "DELIVERED";
+  const cancelled = s === "CANCELLED";
+  const t1 = 0.1, t2 = 0.85, t3 = 1.6;
+  const who = item.holder?.name ?? "Not assigned";
+  const mid: { kind: StepKind; label: string; sub: string; color: string } = awaiting
+    ? { kind: "now", label: "Awaiting pickup", sub: item.vendorName ?? "", color: ST_GOLD }
+    : rejected
+      ? { kind: "bad", label: "Rejected", sub: "Not picked up", color: ST_RED }
+      : { kind: delivered || cancelled ? "done" : "now", label: item.holder?.isAgent ? "With agent" : "With driver", sub: who, color: ST_GOLD };
+  const last: { kind: StepKind; label: string; sub: string; color: string } = delivered
+    ? { kind: "good", label: "Delivered", sub: shortWhen(item.resolvedAt), color: ST_GREEN }
+    : cancelled
+      ? { kind: "bad", label: "Cancelled", sub: item.note || shortWhen(item.resolvedAt), color: ST_RED }
+      : { kind: "todo", label: "Delivered", sub: "Not yet", color: ST_DIM };
+  return (
+    <div className="flex items-start px-1.5" aria-label={`Status: ${last.kind === "todo" ? mid.label : last.label}`}>
+      <Step kind="done" label="Entered" sub={shortWhen(item.enteredAt)} delay={t1} color={ST_GOLD} />
+      <StepLine on color={ST_GOLD} delay={t1 + 0.35} />
+      <Step kind={mid.kind} label={mid.label} sub={mid.sub} delay={t2} color={mid.color} />
+      <StepLine on={delivered || cancelled} color={`linear-gradient(90deg, ${ST_GOLD}, ${delivered ? ST_GREEN : ST_RED})`} delay={t2 + 0.35} />
+      <Step kind={last.kind} label={last.label} sub={last.sub} delay={t3} color={last.color} />
     </div>
   );
 }
@@ -158,8 +203,8 @@ export function VendorOrderCard({
   return (
     <div className={`${animClass} overflow-hidden rounded-[14px] bg-[#131927]`} style={{ animationDelay: `${delay}s` }}>
       {item.track && (
-        <div className="px-4 pb-2.5 pt-3">
-          <StatusTrack status={item.status} delay={delay} />
+        <div className="px-2 pb-3 pt-3.5">
+          <StatusTrack item={item} />
         </div>
       )}
       <button type="button" onClick={onToggle} className={`vp-press flex w-full flex-col gap-1 px-4 text-left ${item.track ? "border-t border-[#1F2636] pb-3 pt-2.5" : "py-3"}`}>
@@ -175,23 +220,6 @@ export function VendorOrderCard({
             {item.track && item.when ? item.when : st.label}
           </span>
         </span>
-        {item.track && (
-          <span className="mt-1 flex items-center gap-2 text-[10.5px]">
-            <span className="flex h-[22px] w-[22px] items-center justify-center rounded-full bg-[#1F2636] text-[#B7BECC]">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden>
-                <path d="M12 12a4 4 0 1 0 0-8a4 4 0 1 0 0 8M4 21a8 8 0 0 1 16 0" />
-              </svg>
-            </span>
-            {item.holder ? (
-              <span className="text-[#F2F4F8]">
-                <span className="text-[#8B93A7]">{item.holder.isAgent ? "Agent: " : "Driver: "}</span>
-                {item.holder.name}
-              </span>
-            ) : (
-              <span className="text-[#6B7385]">No driver yet</span>
-            )}
-          </span>
-        )}
       </button>
       {open && (
         <div className="border-t border-[#1F2636] bg-[#0F1420] p-3">
