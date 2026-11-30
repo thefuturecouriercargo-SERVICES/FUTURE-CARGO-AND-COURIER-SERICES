@@ -523,6 +523,10 @@ router.put(
   "/bookings/:id",
   asyncHandler(async (req, res) => {
     const existing = await ownAwaitingBooking(req.vendor!.sub, req.params.id);
+    // Edit only before printing — a printed label may already be on the parcel.
+    if (existing.labelPrintedAt) {
+      throw new ApiError(400, `Label for CN ${existing.cnNo} is already printed — ask Future Courier to change it`);
+    }
     const input = bookingInputSchema.parse(req.body);
     await assertRefFree(existing.vendorId, input.vendorRef || undefined, existing.id);
     const booking = await prisma.booking.update({

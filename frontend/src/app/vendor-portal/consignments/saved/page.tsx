@@ -92,7 +92,7 @@ function Saved() {
     const ok = picked.filter((b) => b.status === "AWAITING_PICKUP" && !b.labelPrintedAt);
     const skip = picked.length - ok.length;
     if (!ok.length) {
-      setError("These can't be deleted — already picked up or label printed. Ask Future Courier to cancel them.");
+      setError("Label already printed (or picked up) — can't delete. Ask Future Courier to change it.");
       return;
     }
     if (!confirm(`Delete ${ok.length} consignment${ok.length > 1 ? "s" : ""}?${skip ? `\n\n${skip} can't be deleted (picked up or label printed) and will stay.` : ""}`)) return;
@@ -243,7 +243,7 @@ function Saved() {
                 {open && (
                 <div className="vp-in-b mt-2.5 flex flex-wrap items-center gap-1.5 pl-9">
                   <button type="button" onClick={() => print([b.id])} className={mini}><Ico d={PRINT} s={13} /> Label</button>
-                  {waiting && (
+                  {waiting && !b.labelPrintedAt && (
                     <Link href={`/vendor-portal/consignments?edit=${b.id}`} className={mini}><Ico d="M4 20h4L19 9l-4-4L4 16z" s={13} /> Edit</Link>
                   )}
                   {b.hasPhoto && (
@@ -255,7 +255,7 @@ function Saved() {
                   {isWeb(b) && b.webStatus && (
                     <span title="Status on your website" className={`rounded-[6px] px-1.5 py-0.5 text-[9px] font-bold ${b.webStatus === "completed" ? "bg-[#10291E] text-[#34D399]" : "bg-[#2A2414] text-[#D9B55A]"}`}>Web: {b.webStatus}</span>
                   )}
-                  {waiting && b.labelPrintedAt && <span className="ml-auto text-[9px] text-[#8B93A7]">Printed · ask us to cancel</span>}
+                  {waiting && b.labelPrintedAt && <span className="ml-auto text-[9px] text-[#8B93A7]">Printed — can't edit or delete. Ask us to change it.</span>}
                 </div>
                 )}
                 {open && (
@@ -276,7 +276,7 @@ function Saved() {
             <span className="block text-[12px] font-semibold text-[#F2F4F8]">{picked.length} selected</span>
             <button type="button" onClick={() => setSel(new Set())} className="text-[9.5px] text-[#8B93A7]">Clear</button>
           </span>
-          {picked.length === 1 && picked[0].status === "AWAITING_PICKUP" && (
+          {picked.length === 1 && picked[0].status === "AWAITING_PICKUP" && !picked[0].labelPrintedAt && (
             <Link href={`/vendor-portal/consignments?edit=${picked[0].id}`} aria-label="Edit" className="flex h-10 items-center gap-1.5 rounded-[11px] border border-[#2A3245] px-3 text-[10.5px] font-semibold text-[#D9B55A]">
               <Ico d="M4 20h4L19 9l-4-4L4 16z" s={13} /> Edit
             </Link>
