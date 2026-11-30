@@ -13,7 +13,7 @@ import Link from "next/link";
 import { createPortal } from "react-dom";
 import VendorDashboard, { type WeekDay } from "@/components/VendorDashboard";
 import DeliveryStatusRing from "@/components/charts/DeliveryStatusRing";
-import { DailyData, VendorCardItem, VendorOrderCard, dayItems, dubaiToday, useCountUp } from "@/components/VendorCards";
+import { DailyData, VendorCardItem, VendorOrderCard, addDays, dayItems, dubaiToday, useCountUp } from "@/components/VendorCards";
 
 interface SearchResponse {
   orders: {
@@ -119,7 +119,7 @@ function StatusChart({ pending, delivered, cancelled }: { pending: number; deliv
 
 
 /** Last 7 days as small boxes: delivered count; fill = green delivered, light red cancelled, gold pending. */
-function WeekBoxes({ days }: { days: WeekDay[] }) {
+function WeekBoxes({ days, selected, onPick }: { days: WeekDay[]; selected?: string; onPick?: (d: string) => void }) {
   const today = dubaiToday();
   return (
     <div className="mt-2.5 flex gap-[5px]" aria-label="Last 7 days">
@@ -128,11 +128,15 @@ function WeekBoxes({ days }: { days: WeekDay[] }) {
         const pc = (v: number) => (n ? (v / n) * 100 : 0);
         const isToday = d.date === today;
         const label = isToday ? "Today" : new Date(`${d.date}T00:00:00Z`).toLocaleDateString("en-GB", { weekday: "short", timeZone: "UTC" });
+        const isSel = d.date === (selected ?? today);
         return (
-          <div
+          <button
+            type="button"
             key={d.date}
+            onClick={() => onPick?.(d.date)}
+            aria-pressed={isSel}
             title={`${d.delivered} delivered · ${d.pending} pending · ${d.cancelled} cancelled`}
-            className={`vp-in relative h-[50px] flex-1 overflow-hidden rounded-[10px] border bg-[#0F1420] lg:h-[68px] ${isToday ? "vp-today border-[#D9B55A]" : "border-[#1F2636]"}`}
+            className={`vp-in relative h-[50px] flex-1 overflow-hidden rounded-[10px] border bg-[#0F1420] text-left transition hover:border-[#D9B55A88] lg:h-[68px] ${isSel ? `${isToday ? "vp-today " : ""}border-[#D9B55A]` : "border-[#1F2636]"}`}
             style={{ animationDelay: `${0.6 + i * 0.05}s` }}
           >
             {n > 0 && (
@@ -143,10 +147,10 @@ function WeekBoxes({ days }: { days: WeekDay[] }) {
               </div>
             )}
             <div className="relative flex h-full flex-col items-center justify-center gap-0.5">
-              <span className={`text-[8px] lg:text-[10px] ${isToday ? "text-[#D9B55A]" : "text-[#B7BECC]"}`}>{label}</span>
+              <span className={`text-[8px] lg:text-[10px] ${isSel ? "text-[#D9B55A]" : "text-[#B7BECC]"}`}>{label}</span>
               <span className="text-[15px] font-bold tabular-nums text-[#F2F4F8] lg:text-[20px]">{d.delivered}</span>
             </div>
-          </div>
+          </button>
         );
       })}
     </div>
@@ -169,6 +173,7 @@ function HeaderSlot({ children }: { children: React.ReactNode }) {
 
 function Home() {
   const { vendor } = useVendorAuth();
+  const [day, setDay] = useState(dubaiToday());
   const [data, setData] = useState<DailyData | null>(() => peek<DailyData>(`daily:${dubaiToday()}`));
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<VendorCardItem[] | null>(null);
@@ -178,14 +183,18 @@ function Home() {
   const todayItems = data ? dayItems(data).reverse() : [];
 
   const load = useCallback(async () => {
-    const d = dubaiToday();
-    const [day, wk] = await Promise.all([
-      apiFetch<DailyData>("/vendor-portal/daily", { query: { date: d } }),
-      apiFetch<{ days: WeekDay[] }>("/vendor-portal/week", { query: { date: d } }).catch(() => null),
+    const t = dubaiToday();
+    const [dd, wk] = await Promise.all([
+      apiFetch<DailyData>("/vendor-portal/daily", { query: { date: day } }),
+      apiFetch<{ days: WeekDay[] }>("/vendor-portal/week", { query: { date: t } }).catch(() => null),
     ]);
-    setData(keep(`daily:${d}`, day));
-    if (wk) setWeek(keep(`week:${d}`, wk.days));
-  }, []);
+    setData(keep(`daily:${day}`, dd));
+    if (wk) setWeek(keep(`week:${t}`, wk.days));
+  }, [day]);
+  const pickDay = (d: string) => {
+    setData(peek<DailyData>(`daily:${d}`));
+    setDay(d);
+  };
   useLiveRefresh(load);
   useEffect(() => {
     if (vendor) load();
@@ -299,9 +308,25 @@ function Home() {
         </div>
       </HeaderSlot>
 
-      <div className="vp-in mt-4 flex items-baseline justify-between lg:mt-0" style={{ animationDelay: ".08s" }}>
-        <h1 className="text-[18px] font-semibold text-[#F2F4F8]">Today</h1>
-        <span className="text-[11px] text-[#8B93A7]">{data ? fmtDateLong(data.date) : ""}</span>
+      <div className="vp-in mt-4 flex items-center justify-between lg:mt-0" style={{ animationDelay: ".08s" }}>
+        <h1 className="text-[18px] font-semibold text-[#F2F4F8]">{day === dubaiToday() ? "Today" : "Day view"}</h1>
+        <div className="flex items-center gap-1.5">
+          <button type="button" aria-label="Previous day" onClick={() => pickDay(addDays(day, -1))} className="flex h-8 w-8 items-center justify-center rounded-[9px] border border-[#1F2636] bg-[#131927] text-[#F2F4F8]">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden><path d="M15 18l-6-6 6-6" /></svg>
+          </button>
+          <label className="relative flex h-8 items-center rounded-[9px] border border-[#D9B55A66] bg-[#131927] px-2.5 text-[11px] font-semibold text-[#F2F4F8]">
+            {fmtDateLong(day)}
+            <input type="date" value={day} max={dubaiToday()} onChange={(e) => e.target.value && pickDay(e.target.value)} className="absolute inset-0 opacity-0" aria-label="Pick a day" />
+          </label>
+          <button type="button" aria-label="Next day" disabled={day >= dubaiToday()} onClick={() => pickDay(addDays(day, 1))} className="flex h-8 w-8 items-center justify-center rounded-[9px] border border-[#1F2636] bg-[#131927] text-[#F2F4F8] disabled:opacity-30">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden><path d="M9 6l6 6-6 6" /></svg>
+          </button>
+          {day !== dubaiToday() && (
+            <button type="button" onClick={() => pickDay(dubaiToday())} className="h-8 rounded-[9px] bg-[#D9B55A] px-2.5 text-[10.5px] font-semibold text-[#0B0F19]">
+              Today
+            </button>
+          )}
+        </div>
       </div>
 
       {!data ? (
@@ -316,23 +341,23 @@ function Home() {
               ))}
             </div>
             <StatusChart pending={s!.pending} delivered={s!.delivered} cancelled={s!.cancelled} />
-            {week && <WeekBoxes days={week} />}
+            {week && <WeekBoxes days={week} selected={day} onPick={pickDay} />}
           </div>
 
           {/* Desktop: big dashboard like the admin one */}
           <div className="hidden lg:block">
-            <VendorDashboard summary={s!} week={week} />
+            <VendorDashboard summary={s!} week={day === dubaiToday() ? week : null} />
             <div className="grid grid-cols-3 items-stretch gap-5">
               <div className="col-span-2 flex flex-col gap-5">
                 {week && (
                   <section className="rounded-2xl border border-line bg-white p-5">
                     <h2 className="mb-3 font-display text-[16px] font-semibold text-navy">Last 7 days · delivered</h2>
-                    <WeekBoxes days={week} />
+                    <WeekBoxes days={week} selected={day} onPick={pickDay} />
                   </section>
                 )}
                 <section className="rounded-2xl border border-line bg-white p-5">
                   <div className="mb-3 flex items-baseline justify-between">
-                    <h2 className="font-display text-[16px] font-semibold text-navy">Today&apos;s orders</h2>
+                    <h2 className="font-display text-[16px] font-semibold text-navy">{day === dubaiToday() ? "Today\u2019s orders" : `Orders · ${fmtDateLong(day)}`}</h2>
                     <Link href="/vendor-portal/orders" className="text-[12px] font-semibold text-[#D9B55A]">See all {todayItems.length} ›</Link>
                   </div>
                   {todayItems.length === 0 ? (

@@ -9,6 +9,7 @@ import { VendorAuthProvider, useVendorAuth } from "@/context/VendorAuthContext";
 import VendorShell from "@/components/VendorShell";
 import { useLiveRefresh } from "@/lib/useLiveRefresh";
 import { DateSwitch, VendorCardItem, VendorOrderCard, dubaiToday } from "@/components/VendorCards";
+import { useVendorFilters } from "@/components/VendorFilters";
 
 interface NewEntriesData {
   date: string;
@@ -33,6 +34,7 @@ function Daily() {
   }, [vendor, load]);
 
   const items = data?.entries ?? [];
+  const { shown, bar, key, active } = useVendorFilters(items);
   const total = data?.summary.totalAmount ?? 0;
   const dl = data?.summary.deliveryCharge ?? 0;
 
@@ -68,8 +70,9 @@ function Daily() {
             </div>
           </section>
 
-          <div className="mt-4 flex items-baseline justify-between">
-            <span className="text-[13px] font-semibold text-[#F2F4F8]">{items.length} new entries</span>
+          {bar}
+          <div className="mt-3 flex items-baseline justify-between">
+            <span className="text-[13px] font-semibold text-[#F2F4F8]">{active ? `${shown.length} of ${items.length}` : items.length} new entries</span>
             <span className="text-[10px] text-[#8B93A7]">Entered on this date</span>
           </div>
         </>
@@ -81,10 +84,10 @@ function Daily() {
       ) : (
         <>
           <div className="space-y-2 lg:grid lg:grid-cols-2 xl:grid-cols-3 lg:gap-3 lg:space-y-0">
-            {items.length === 0 && <p className="py-8 text-center text-sm text-[#8B93A7]">No entries on this day.</p>}
-            {items.map((it, i) => (
+            {shown.length === 0 && <p className="py-8 text-center text-sm text-[#8B93A7] lg:col-span-full">{items.length ? "No entries match." : "No entries on this day."}</p>}
+            {shown.map((it, i) => (
               <VendorOrderCard
-                key={`${flip}-${it.key}`}
+                key={`${flip}-${key}-${it.key}`}
                 item={it}
                 open={openKey === it.key}
                 onToggle={() => setOpenKey(openKey === it.key ? null : it.key)}
