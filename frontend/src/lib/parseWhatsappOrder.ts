@@ -106,7 +106,7 @@ const WORD_NUM: Record<string, number> = { one: 1, two: 2, three: 3, four: 4, fi
 const UNIT = String.raw`(?:pcs|pc|pieces?|pce|nos|no|numbers?|bottles?|btls?|btl|units?|packs?|pkts?|boxes|box|sets?|qty|quantity)`;
 const CUR = String.raw`(?:aed|dhs|dh|dirhams?|drhm)`;
 const SIZE_RE = /\b\d+(?:\.\d+)?\s*(?:ml|m\.l|ltr|l|g|gm|gms|grams?|kg|oz|cm|mm|inch|in)\b/gi;
-const ADDRESS_WORDS = /\b(dip|dic|dso|jafza|dafza|impz|tecom|dmcc|jvt|jvc|jlt|jbr|difc|street|st\.|road|rd|building|bldg|villa|flat|floor|room|corridor|hallway|lobby|wing|level|mezzanine|basement|entrance|door|near|tower|apartment|apt|block|plot|area|makani|behind|opposite|opp|office|shop|unit|suite|warehouse|store|house|home|gate|cluster|plaza|residence|residency|compound|mall|camp|hotel|school|hospital|clinic|masjid|mosque|signal|roundabout|parking|po\s*box|cent(?:er|re)|business\s+(?:cent(?:er|re)|bay|park)|show\s*-?room|shoroom|metro|station|market|souq|supermarket|hypermarket|pharmacy|bank|restaurant|cafe|cafeteria|stadium|college|university|academy|garage|workshop|labou?r|factory|nissan|toyota|lulu|carrefour|emirates\s*nbd|adcb)\b/i;
+const ADDRESS_WORDS = /\b(dip|dic|dso|jafza|dafza|impz|tecom|dmcc|jvt|jvc|jlt|jbr|difc|street|st\.|st|road|rd|industrial|ind\.?|building|bldg|villa|flat|floor|room|corridor|hallway|lobby|wing|level|mezzanine|basement|entrance|door|near|tower|apartment|apt|block|plot|area|makani|behind|opposite|opp|office|shop|unit|suite|warehouse|store|house|home|gate|cluster|plaza|residence|residency|compound|mall|camp|hotel|school|hospital|clinic|masjid|mosque|signal|roundabout|parking|po\s*box|cent(?:er|re)|business\s+(?:cent(?:er|re)|bay|park)|show\s*-?room|shoroom|metro|station|market|souq|supermarket|hypermarket|pharmacy|bank|restaurant|cafe|cafeteria|stadium|college|university|academy|garage|workshop|labou?r|factory|nissan|toyota|lulu|carrefour|emirates\s*nbd|adcb)\b/i;
 
 /** "2 × Akoya (AED 80)" — the label and order details read this back with splitItems(). */
 export function fmtItem(qty: number, name: string, price?: number): string {
@@ -521,7 +521,10 @@ export function parseWhatsappOrder(raw: string): ParsedOrder {
 
     const lineBeforeNumber = line;
     line = line.replace(/^\d{1,2}\s*[.)]\s*(?=[a-z])/i, "");
-    if (!PHONE_RE.test(line) && !ADDRESS_WORDS.test(line) && !(detectEmirate(line) && !/\d/.test(line))) {
+    // A line naming an emirate or area with no AED / qty marker ("132 Ras Al Khor St - … - Dubai") is address.
+    const placeLine =
+      (!!detectEmirate(line) || isKnownArea(line)) && !isKnownProduct(line.replace(/\b\d+\b/g, " ").replace(/\s+/g, " ").trim()) && !new RegExp(String.raw`\b${CUR}\b|[x×*]\s*\d|\d\s*[x×*]|\d\s*${UNIT}\b|\b(?:qty|quantity)\b`, "i").test(line);
+    if (!PHONE_RE.test(line) && !ADDRESS_WORDS.test(line) && !(detectEmirate(line) && !/\d/.test(line)) && !placeLine) {
       // several items on one line: "Akoya 2pc, Noir 1pc", "akoya 2 noir 1", "1 Noir 1 Akoya"
       const noComma = !/[,;]/.test(line) && !detectEmirate(line) && !new RegExp(String.raw`\b${CUR}\b|\btotal\b|[x×*=]\s*\d|\d\s*(?:${UNIT})\b`, "i").test(line);
       const trailing = noComma && /^(?:\s*[a-z][^\d]*?\s+\d{1,2})(?:\s+[a-z][^\d]*?\s+\d{1,2}){1,}\s*$/i.test(line);
