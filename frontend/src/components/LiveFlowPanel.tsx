@@ -9,6 +9,8 @@ interface LiveFlowPanelProps {
   delivered: number;
   cancelled: number;
   totalConsignments: number;
+  /** Vendor portal: no Transfer step (vendors see transfers as pending). */
+  hideTransfer?: boolean;
 }
 
 const pctOf = (n: number, total: number) => (total > 0 ? Math.round((n / total) * 100) : 0);
@@ -75,7 +77,7 @@ function FlowLine({ tone, delay, zap }: { tone: string; delay: string; zap?: { k
  * showing consignments moving through Pending/Transfer to Delivered or Cancelled,
  * and a segmented progress bar for today's status mix. Purely decorative status
  * overview, not a strict causal process diagram. */
-export default function LiveFlowPanel({ pending, transferred, delivered, cancelled, totalConsignments }: LiveFlowPanelProps) {
+export default function LiveFlowPanel({ pending, transferred, delivered, cancelled, totalConsignments, hideTransfer = false }: LiveFlowPanelProps) {
   const t = totalConsignments;
   const seg = (n: number) => (t > 0 ? `${(n / t) * 100}%` : "0%");
 
@@ -158,8 +160,12 @@ export default function LiveFlowPanel({ pending, transferred, delivered, cancell
       <div className="mb-6 flex items-center justify-between">
         <FlowNode count={pending} label="Pending" pct={pctOf(pending, t)} tone="pending" ripple={rippleFor("pending")} />
         <FlowLine tone="pending" delay="0s" zap={zapFor(0)} />
-        <FlowNode count={transferred} label="Transfer" pct={pctOf(transferred, t)} tone="transferred" ripple={rippleFor("transferred")} />
-        <FlowLine tone="delivered" delay="0.7s" zap={zapFor(1)} />
+        {!hideTransfer && (
+          <>
+            <FlowNode count={transferred} label="Transfer" pct={pctOf(transferred, t)} tone="transferred" ripple={rippleFor("transferred")} />
+            <FlowLine tone="delivered" delay="0.7s" zap={zapFor(1)} />
+          </>
+        )}
         <FlowNode count={delivered} label="Delivered" pct={pctOf(delivered, t)} tone="delivered" ripple={rippleFor("delivered")} />
         <FlowLine tone="cancelled" delay="1.4s" zap={zapFor(2)} />
         <FlowNode count={cancelled} label="Cancelled" pct={pctOf(cancelled, t)} tone="cancelled" ripple={rippleFor("cancelled")} />

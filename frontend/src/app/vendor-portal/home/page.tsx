@@ -10,6 +10,8 @@ import VendorShell from "@/components/VendorShell";
 import { useLiveRefresh } from "@/lib/useLiveRefresh";
 import { OrderBookingDetails } from "@/types";
 import Link from "next/link";
+import VendorDashboard, { type WeekDay } from "@/components/VendorDashboard";
+import DeliveryStatusRing from "@/components/charts/DeliveryStatusRing";
 import { DailyData, VendorCardItem, VendorOrderCard, dayItems, dubaiToday, useCountUp } from "@/components/VendorCards";
 
 interface SearchResponse {
@@ -114,12 +116,6 @@ function StatusChart({ pending, delivered, cancelled }: { pending: number; deliv
 }
 
 
-interface WeekDay {
-  date: string;
-  delivered: number;
-  pending: number;
-  cancelled: number;
-}
 
 /** Last 7 days as small boxes: delivered count; fill = green delivered, light red cancelled, gold pending. */
 function WeekBoxes({ days }: { days: WeekDay[] }) {
@@ -292,34 +288,50 @@ function Home() {
         <div className="mt-3"><VendorSkeleton rows={6} tiles /></div>
       ) : (
         <>
-          <div className="lg:mt-2.5 lg:grid lg:grid-cols-2 lg:items-start lg:gap-4">
-            <div className="mt-2.5 grid grid-cols-2 gap-2 lg:mt-0">
+          {/* Phone */}
+          <div className="lg:hidden">
+            <div className="mt-2.5 grid grid-cols-2 gap-2">
               {tiles.map((t, i) => (
                 <Tile key={t.label} label={t.label} value={t.value} color={t.color} delay={0.14 + i * 0.06} />
               ))}
             </div>
-            <div className="lg:[&>section]:mt-0">
-              <StatusChart pending={s!.pending} delivered={s!.delivered} cancelled={s!.cancelled} />
-              {week && <WeekBoxes days={week} />}
-            </div>
+            <StatusChart pending={s!.pending} delivered={s!.delivered} cancelled={s!.cancelled} />
+            {week && <WeekBoxes days={week} />}
           </div>
 
-          {/* Desktop: today's orders under the summary, so the screen isn't empty */}
-          <section className="mt-6 hidden lg:block">
-            <div className="mb-3 flex items-baseline justify-between">
-              <h2 className="text-[16px] font-semibold text-[#F2F4F8]">Today&apos;s orders</h2>
-              <Link href="/vendor-portal/orders" className="text-[12px] font-semibold text-[#D9B55A]">See all {todayItems.length} ›</Link>
-            </div>
-            {todayItems.length === 0 ? (
-              <p className="rounded-[14px] border border-dashed border-[#1F2636] py-8 text-center text-[12px] text-[#8B93A7]">No orders yet today.</p>
-            ) : (
-              <div className="grid grid-cols-3 items-start gap-3">
-                {todayItems.slice(0, 12).map((it, i) => (
-                  <VendorOrderCard key={it.key} item={it} open={openKey === it.key} onToggle={() => setOpenKey(openKey === it.key ? null : it.key)} vendorName={vendor?.name} delay={0.7 + i * 0.04} />
-                ))}
+          {/* Desktop: big dashboard like the admin one */}
+          <div className="hidden lg:block">
+            <VendorDashboard summary={s!} week={week} />
+            <div className="grid grid-cols-[1.35fr_1fr] items-start gap-5">
+              <div className="flex flex-col gap-5">
+                {week && (
+                  <section className="rounded-2xl border border-line bg-white p-5">
+                    <h2 className="mb-3 font-display text-[16px] font-semibold text-navy">Last 7 days · delivered</h2>
+                    <WeekBoxes days={week} />
+                  </section>
+                )}
+                <section className="rounded-2xl border border-line bg-white p-5">
+                  <div className="mb-3 flex items-baseline justify-between">
+                    <h2 className="font-display text-[16px] font-semibold text-navy">Today&apos;s orders</h2>
+                    <Link href="/vendor-portal/orders" className="text-[12px] font-semibold text-[#D9B55A]">See all {todayItems.length} ›</Link>
+                  </div>
+                  {todayItems.length === 0 ? (
+                    <p className="rounded-[14px] border border-dashed border-[#1F2636] py-8 text-center text-[12px] text-[#8B93A7]">No orders yet today.</p>
+                  ) : (
+                    <div className="grid grid-cols-2 items-start gap-2.5">
+                      {todayItems.slice(0, 10).map((it, i) => (
+                        <VendorOrderCard key={it.key} item={it} open={openKey === it.key} onToggle={() => setOpenKey(openKey === it.key ? null : it.key)} vendorName={vendor?.name} delay={0.7 + i * 0.04} />
+                      ))}
+                    </div>
+                  )}
+                </section>
               </div>
-            )}
-          </section>
+              <section className="rounded-2xl border border-line bg-white p-5">
+                <h2 className="mb-4 border-b border-line pb-2.5 font-display text-[16px] font-semibold text-navy">Delivery status</h2>
+                <DeliveryStatusRing pending={s!.pending} delivered={s!.delivered} transferred={0} cancelled={s!.cancelled} hideTransfer />
+              </section>
+            </div>
+          </div>
         </>
       )}
     </div>

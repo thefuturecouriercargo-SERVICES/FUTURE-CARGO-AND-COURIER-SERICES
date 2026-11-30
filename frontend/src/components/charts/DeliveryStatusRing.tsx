@@ -7,6 +7,8 @@ interface Props {
   pending: number;
   transferred: number;
   cancelled: number;
+  /** Vendor portal: leave the Transfer status out. */
+  hideTransfer?: boolean;
 }
 
 const R = 84;
@@ -44,7 +46,7 @@ function useAnimatedNumber(value: number, duration = 900) {
  * segments sweep in, every status has a blinking beacon at its tip that
  * bursts when its count changes (socket refresh). The highlight auto-cycles
  * through each status one by one (blinks, others fade); hovering takes over. Hovering a legend row or segment highlights it. */
-export default function DeliveryStatusRing({ delivered, pending, transferred, cancelled }: Props) {
+export default function DeliveryStatusRing({ delivered, pending, transferred, cancelled, hideTransfer = false }: Props) {
   const [userHover, setHover] = useState<string | null>(null);
   const [autoKey, setAutoKey] = useState<string | null>(null);
   const [mounted, setMounted] = useState(false);
@@ -56,7 +58,7 @@ export default function DeliveryStatusRing({ delivered, pending, transferred, ca
     { key: "pending", label: "Pending", value: pending, color: "rgb(var(--c-pending))", rgb: "var(--c-pending)" },
     { key: "transferred", label: "Transfer", value: transferred, color: "rgb(var(--c-transferred))", rgb: "var(--c-transferred)" },
     { key: "cancelled", label: "Cancelled", value: cancelled, color: "rgb(var(--c-cancelled))", rgb: "var(--c-cancelled)" },
-  ];
+  ].filter((i) => !(hideTransfer && i.key === "transferred"));
 
   // Sweep the ring in after first paint.
   useEffect(() => {

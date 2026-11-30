@@ -328,16 +328,19 @@ router.get(
     const from = new Date(today.getTime() - 6 * 24 * 60 * 60 * 1000);
     const orders = await prisma.order.findMany({
       where: { vendorId, date: { gte: from, lte: today } },
-      select: { date: true, status: true },
+      select: { date: true, status: true, total: true, deliveryCharge: true },
     });
     const days = Array.from({ length: 7 }, (_, i) => {
       const d = new Date(from.getTime() + i * 24 * 60 * 60 * 1000);
-      return { date: formatDate(d), delivered: 0, pending: 0, cancelled: 0 };
+      return { date: formatDate(d), delivered: 0, pending: 0, cancelled: 0, total: 0, deliveredAmount: 0, deliveryCharge: 0 };
     });
     const byDate = new Map(days.map((d) => [d.date, d]));
     for (const o of orders) {
       const d = byDate.get(formatDate(o.date));
       if (!d) continue;
+      d.total++;
+      if (o.status !== "CANCELLED") d.deliveryCharge += o.deliveryCharge;
+      if (o.status === "DELIVERED") d.deliveredAmount += o.total;
       if (o.status === "DELIVERED") d.delivered++;
       else if (o.status === "CANCELLED") d.cancelled++;
       else d.pending++;
