@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { VendorAuthProvider, useVendorAuth, ApiClientError } from "@/context/VendorAuthContext";
 
 import AuthSplit from "@/components/AuthSplit";
+import { closeGoldDoors, unlockWelcomeSound } from "@/components/GoldDoors";
 function VendorLoginForm() {
   const { login } = useVendorAuth();
   const router = useRouter();
@@ -15,11 +16,13 @@ function VendorLoginForm() {
 
   async function onSubmit(e: FormEvent) {
     e.preventDefault();
+    unlockWelcomeSound();
     setError(null);
     setBusy(true);
     try {
-      await login(username.trim(), password);
-      router.push("/vendor-portal/daily");
+      const v = await login(username.trim(), password);
+      await closeGoldDoors(v.name || username.trim());
+      router.push("/vendor-portal/home");
     } catch (err) {
       setError(err instanceof ApiClientError ? err.message : "Unable to sign in");
     } finally {
@@ -29,7 +32,7 @@ function VendorLoginForm() {
 
   return (
     <AuthSplit eyebrow="Vendor Portal">
-      <div className="rounded-[22px] border border-line bg-white p-7 shadow-2xl shadow-black/40 sm:p-8">
+      <div className="fc-rise rounded-[22px] border border-line bg-white p-7 shadow-2xl shadow-black/40 sm:p-8">
         <h2 className="font-display text-2xl font-semibold text-white">Vendor sign in</h2>
         <p className="mb-7 mt-1 text-sm text-ink-soft">View your consignments, labels and balance.</p>
 
@@ -64,9 +67,10 @@ function VendorLoginForm() {
           <button
             type="submit"
             disabled={busy}
-            className="w-full rounded-xl bg-navy py-3 text-sm font-semibold text-paper transition hover:bg-navy-2 disabled:opacity-60"
+            className="relative w-full overflow-hidden rounded-xl bg-navy py-3 text-sm font-semibold text-paper transition hover:bg-navy-2"
           >
-            {busy ? "Signing in…" : "Sign in"}
+            {busy && <span className="fc-fill absolute inset-y-0 left-0 bg-white/25" aria-hidden />}
+            <span className="relative">{busy ? "Signing in…" : "Sign in"}</span>
           </button>
         </form>
 

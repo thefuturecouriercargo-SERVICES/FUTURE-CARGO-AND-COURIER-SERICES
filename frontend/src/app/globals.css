@@ -806,3 +806,23 @@ input[type="url"]::placeholder {
 :where(body *:not(input):not(textarea):not(select):not([contenteditable]):not([contenteditable] *)) {
   caret-color: transparent;
 }
+
+/* ---- Vendor portal (30 Nov 2026 redesign): animations ---- */
+@keyframes vpUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes vpUpB { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+@keyframes vpBump { 0% { transform: scale(1); } 40% { transform: scale(1.22); } 100% { transform: scale(1); } }
+@keyframes vpBreathe { 0%, 22%, 100% { opacity: 1; } 11% { opacity: 0.3; } }
+@keyframes vpPulse { 0% { box-shadow: 0 0 0 0 rgba(52, 211, 153, 0.6); } 100% { box-shadow: 0 0 0 8px rgba(52, 211, 153, 0); } }
+.vp-in { animation: vpUp 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.vp-in-b { animation: vpUpB 0.4s cubic-bezier(0.2, 0.7, 0.2, 1) both; }
+.vp-bump { animation: vpBump 0.5s ease-out; display: inline-block; }
+.vp-br1 { animation: vpBreathe 9s ease-in-out infinite; }
+.vp-br2 { animation: vpBreathe 9s ease-in-out 3s infinite; }
+.vp-br3 { animation: vpBreathe 9s ease-in-out 6s infinite; }
+.vp-pulse { animation: vpPulse 1.4s ease-out infinite; }
+.vp-search:focus-within { box-shadow: 0 0 0 4px rgba(217, 181, 90, 0.15); }
+.vp-press { transition: transform 0.12s; }
+.vp-press:active { transform: scale(0.98); }
+@media (prefers-reduced-motion: reduce) {
+  .vp-in, .vp-in-b, .vp-bump, .vp-br1, .vp-br2, .vp-br3, .vp-pulse { animation: none !important; }
+}

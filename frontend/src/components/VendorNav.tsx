@@ -6,21 +6,21 @@ import { useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
 
 const ICON: Record<string, string> = {
+  home: "M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6h-6v6H4a1 1 0 0 1-1-1z",
+  orders: "M21 8l-9-5-9 5 9 5 9-5zM3 8v8l9 5 9-5V8M12 13v8",
   daily: "M3 5h18v16H3zM3 10h18M8 3v4M16 3v4",
-  search: "M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-3.5-3.5",
-  new: "M21 8l-9-5-9 5 9 5 9-5zM3 8v8l9 5 9-5V8M12 13v8",
   requests: "M3 13h5l2 3h4l2-3h5M5 5h14l2 8v6H3v-6z",
   account: "M3 6h18v12H3zM3 10h18M7 15h3",
 };
 
 const TABS = [
+  { href: "/vendor-portal/home", label: "Home", icon: "home" },
+  { href: "/vendor-portal/orders", label: "Orders", icon: "orders" },
   { href: "/vendor-portal/daily", label: "Daily", icon: "daily" },
-  { href: "/vendor-portal/search", label: "Search", icon: "search" },
-  { href: "/vendor-portal/consignments", label: "New consignment", icon: "new" },
   { href: "/vendor-portal", label: "Account", icon: "account" },
 ];
 
-/** Menu bar shown under the header on every vendor portal page. */
+/** Bottom bar on every vendor portal page: New consignment button + Home · Orders · Daily · Account. */
 export default function VendorNav() {
   const path = usePathname();
   // Customer-link tab only for shops that have it (e.g. ZZAISHA), with the count of new requests.
@@ -34,26 +34,48 @@ export default function VendorNav() {
     const t = setInterval(check, 60000);
     return () => clearInterval(t);
   }, []);
-  const tabs = req.enabled ? [...TABS.slice(0, 3), { href: "/vendor-portal/requests", label: `Customer requests${req.count ? ` (${req.count})` : ""}`, icon: "requests" }, ...TABS.slice(3)] : TABS;
+  const tabs = req.enabled
+    ? [...TABS.slice(0, 3), { href: "/vendor-portal/requests", label: `Requests${req.count ? ` (${req.count})` : ""}`, icon: "requests" }, ...TABS.slice(3)]
+    : TABS;
+  const onNew = path === "/vendor-portal/consignments" || path === "/vendor-portal/labels";
+
   return (
-    <nav aria-label="Vendor portal" className="sticky top-0 z-20 flex gap-1 overflow-x-auto border-b border-[#1B2438] bg-[#0A1020]/95 px-2 py-2 backdrop-blur md:px-6">
-      {tabs.map((t) => {
-        const active = path === t.href;
-        return (
-          <Link
-            key={t.href}
-            href={t.href}
-            className={`flex min-h-[44px] items-center gap-2 whitespace-nowrap rounded-xl px-3.5 text-[13.5px] transition ${
-              active ? "bg-[#1A1F2E] font-semibold text-[#F1D9A0] shadow-[inset_0_0_0_1px_#3A3220]" : "text-[#AAB4C8] hover:bg-[#121A2B] hover:text-white"
-            }`}
-          >
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-              <path d={ICON[t.icon]} />
-            </svg>
-            {t.label}
-          </Link>
-        );
-      })}
-    </nav>
+    <>
+      {/* room at the bottom of every page so the fixed bar never covers content */}
+      <style>{`body{padding-bottom:calc(${onNew ? 80 : 150}px + env(safe-area-inset-bottom))}`}</style>
+      <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[#1A2030] bg-[#0B0F19]/95 backdrop-blur" style={{ paddingBottom: "env(safe-area-inset-bottom)" }}>
+        {!onNew && (
+          <div className="mx-auto max-w-xl px-4 pt-3">
+            <Link
+              href="/vendor-portal/consignments"
+              className="vp-press flex h-[52px] items-center justify-center gap-2 rounded-2xl bg-[#D9B55A] text-[15px] font-semibold text-[#0B0F19]"
+            >
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" aria-hidden>
+                <path d="M12 5v14M5 12h14" />
+              </svg>
+              New consignment
+            </Link>
+          </div>
+        )}
+        <nav aria-label="Vendor portal" className="mx-auto grid max-w-xl" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }}>
+          {tabs.map((t) => {
+            const active = path === t.href;
+            return (
+              <Link
+                key={t.href}
+                href={t.href}
+                aria-current={active ? "page" : undefined}
+                className={`flex h-[64px] flex-col items-center justify-center gap-1 text-[11px] transition ${active ? "font-semibold text-[#F2F4F8]" : "text-[#8B93A7] hover:text-white"}`}
+              >
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={active ? "#D9B55A" : "currentColor"} strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+                  <path d={ICON[t.icon]} />
+                </svg>
+                {t.label}
+              </Link>
+            );
+          })}
+        </nav>
+      </div>
+    </>
   );
 }

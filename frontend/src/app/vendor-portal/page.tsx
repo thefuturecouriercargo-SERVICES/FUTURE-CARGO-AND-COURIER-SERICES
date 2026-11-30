@@ -1,28 +1,12 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
 import { fmtNumber, fmtDate } from "@/lib/format";
 import { VendorAuthProvider, useVendorAuth } from "@/context/VendorAuthContext";
-import VendorNav from "@/components/VendorNav";
-import { EMIRATES, OrderBookingDetails } from "@/types";
-import OrderDetails from "@/components/OrderDetails";
-
-import VendorHeader from "@/components/VendorHeader";
+import VendorShell from "@/components/VendorShell";
 import { useLiveRefresh } from "@/lib/useLiveRefresh";
-import Icon from "@/components/Icon";
-interface VendorOrder {
-  id: string;
-  date: string;
-  cnNo: number;
-  total: number;
-  deliveryCharge: number;
-  status: "PENDING" | "DELIVERED" | "TRANSFER" | "CANCELLED";
-  emirate: string;
-  remarks?: string | null;
-  booking?: OrderBookingDetails | null;
-}
+import { DateSwitch, dubaiToday } from "@/components/VendorCards";
 
 interface CreditSummary {
   openingAmount: number;
@@ -46,452 +30,109 @@ interface VendorPayment {
   note?: string | null;
 }
 
-interface MonthlySummary {
-  totalOrders: number;
-  delivered: number;
-  pending: number;
-  transferred: number;
-  cancelled: number;
-  totalSales: number;
-  totalDeliveryCharge: number;
-}
-
-interface MonthlyReport {
-  month: string;
-  summary: MonthlySummary;
-  dailyBreakdown: ({ date: string } & MonthlySummary)[];
-}
-
-function currentMonthStr(): string {
-  const d = new Date(Date.now() + 4 * 60 * 60 * 1000);
-  return d.toISOString().slice(0, 7);
-}
-
-function dubaiToday(): string {
-  const d = new Date(Date.now() + 4 * 60 * 60 * 1000);
-  return d.toISOString().slice(0, 10);
-}
-
-function addDaysStr(dateStr: string, delta: number): string {
-  const d = new Date(`${dateStr}T00:00:00Z`);
-  d.setUTCDate(d.getUTCDate() + delta);
-  return d.toISOString().slice(0, 10);
-}
-
-function statusClass(status: VendorOrder["status"]) {
-  switch (status) {
-    case "DELIVERED":
-      return "bg-delivered text-white";
-    case "PENDING":
-      return "bg-pending text-white";
-    case "CANCELLED":
-      return "bg-cancelled text-white";
-    default:
-      return "bg-transferred text-white";
-  }
-}
-
-function VendorPortalContent() {
-  const { vendor, loading, logout } = useVendorAuth();
-  const router = useRouter();
-  const [orders, setOrders] = useState<VendorOrder[]>([]);
+/** Account: the vendor's ledger and payment history only. */
+function Account() {
+  const { vendor } = useVendorAuth();
+  const [date, setDate] = useState(dubaiToday());
   const [credit, setCredit] = useState<CreditSummary | null>(null);
-  const [payments, setPayments] = useState<VendorPayment[]>([]);
-  const [statusFilter, setStatusFilter] = useState("");
-  const [search, setSearch] = useState("");
-  const [fromDate, setFromDate] = useState("");
-  const [toDate, setToDate] = useState("");
-  const [emirateFilter, setEmirateFilter] = useState("");
-  const [minAmount, setMinAmount] = useState("");
-  const [maxAmount, setMaxAmount] = useState("");
-  const [tab, setTab] = useState<"orders" | "monthly">("orders");
-  const [openId, setOpenId] = useState<string | null>(null);
-  const [month, setMonth] = useState(currentMonthStr());
-  const [monthly, setMonthly] = useState<MonthlyReport | null>(null);
-  const [creditDate, setCreditDate] = useState(dubaiToday());
+  const [payments, setPayments] = useState<VendorPayment[] | null>(null);
 
   const load = useCallback(async () => {
-    const [ordersRes, creditRes, paymentsRes] = await Promise.all([
-      apiFetch<{ orders: VendorOrder[] }>("/vendor-portal/orders", {
-        query: {
-          ...(fromDate ? { from: fromDate } : {}),
-          ...(toDate ? { to: toDate } : {}),
-        },
-      }),
-      apiFetch<CreditSummary>("/vendor-portal/credit", { query: { date: creditDate } }),
+    const [c, p] = await Promise.all([
+      apiFetch<CreditSummary>("/vendor-portal/credit", { query: { date } }),
       apiFetch<VendorPayment[]>("/vendor-portal/credit/payments"),
     ]);
-    setOrders(ordersRes.orders);
-    setCredit(creditRes);
-    setPayments(paymentsRes);
-  }, [fromDate, toDate, creditDate]);
+    setCredit(c);
+    setPayments(p);
+  }, [date]);
   useLiveRefresh(load);
-
-  const loadMonthly = useCallback(async () => {
-    setMonthly(await apiFetch<MonthlyReport>("/vendor-portal/monthly", { query: { month } }));
-  }, [month]);
-
-  useEffect(() => {
-    if (!loading && !vendor) {
-      router.push("/vendor-login");
-    }
-  }, [loading, vendor, router]);
-
   useEffect(() => {
     if (vendor) load();
   }, [vendor, load]);
 
-  useEffect(() => {
-    if (vendor && tab === "monthly") loadMonthly();
-  }, [vendor, tab, loadMonthly]);
-
-  if (loading || !vendor) {
-    return <div className="flex min-h-screen items-center justify-center text-ink-soft">Loading…</div>;
-  }
-
-  const filtered = orders.filter((o) => {
-    if (statusFilter && o.status !== statusFilter) return false;
-    if (search.trim() && !String(o.cnNo).includes(search.trim())) return false;
-    if (emirateFilter && o.emirate !== emirateFilter) return false;
-    if (minAmount && o.total < Number(minAmount)) return false;
-    if (maxAmount && o.total > Number(maxAmount)) return false;
-    return true;
-  });
+  const owed = (n: number) => (n > 0 ? "#F87171" : "#34D399");
+  const rows: [string, number][] = credit
+    ? [
+        ["Opening amount", credit.openingAmount],
+        ["Opening cancelled", credit.openingCancelled],
+        ["Today's amount", credit.todayAmount],
+        ["Today's cancelled", credit.todayCancelled],
+        ["Total amount", credit.totalAmount],
+        ["Delivery charge", credit.totalDeliveryCharge],
+        ["Paid", credit.totalPaid],
+      ]
+    : [];
 
   return (
-    <div className="theme-midnight admin-shell min-h-screen bg-paper text-ink">
-      <VendorHeader name={vendor.name} onLogout={logout} />
-      <VendorNav />
+    <div className="mx-auto max-w-xl">
+      <h1 className="vp-in text-[20px] font-semibold text-[#F2F4F8]">Account</h1>
+      <div className="vp-in mt-4" style={{ animationDelay: ".05s" }}>
+        <DateSwitch date={date} onChange={setDate} />
+      </div>
 
-      <div className="mx-auto max-w-5xl p-4 md:p-8">
-
-        <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-brass">Overview</p>
-        <div className="mb-4 flex flex-wrap items-end justify-between gap-3">
-          <h1 className="font-display text-[26px] font-semibold tracking-tight text-navy md:text-[32px]">Your Account</h1>
-          <div className="flex items-center gap-2">
-            <button onClick={() => setCreditDate(addDaysStr(creditDate, -1))} className="rounded border border-line bg-white px-2.5 py-1.5 text-xs hover:border-brass">
-              ← Prev
-            </button>
-            <input type="date" value={creditDate} onChange={(e) => setCreditDate(e.target.value)} className="rounded border border-line px-2.5 py-1.5 text-sm" />
-            <button onClick={() => setCreditDate(addDaysStr(creditDate, 1))} className="rounded border border-line bg-white px-2.5 py-1.5 text-xs hover:border-brass">
-              Next →
-            </button>
-            <button onClick={() => setCreditDate(dubaiToday())} className="rounded bg-navy px-2.5 py-1.5 font-mono text-xs uppercase text-paper hover:bg-navy-2">
-              Today
-            </button>
-          </div>
-        </div>
-        <p className="mb-6 max-w-2xl text-sm text-ink-soft">
-          Shown as a ledger for <b>{creditDate}</b>: Opening figures are everything up to the day before, Today
-          figures are just this date's activity, and Total Amount is the running total through this date.
-        </p>
-
-        {credit && (
-          <div className="mb-8 grid grid-cols-2 gap-px border border-line bg-line sm:grid-cols-4 lg:grid-cols-8">
-            <div className="bg-white p-4">
-              <div className="mb-1.5 font-mono text-[10px] uppercase tracking-widest text-ink-soft">Opening Amount</div>
-              <div className="font-display text-xl font-semibold text-navy">{fmtNumber(credit.openingAmount)}</div>
-            </div>
-            <div className="bg-white p-4">
-              <div className="mb-1.5 font-mono text-[10px] uppercase tracking-widest text-ink-soft">Opening Cancelled</div>
-              <div className="font-display text-xl font-semibold text-navy">{fmtNumber(credit.openingCancelled)}</div>
-            </div>
-            <div className="bg-white p-4">
-              <div className="mb-1.5 font-mono text-[10px] uppercase tracking-widest text-ink-soft">Today's Amount</div>
-              <div className="font-display text-xl font-semibold text-navy">{fmtNumber(credit.todayAmount)}</div>
-            </div>
-            <div className="bg-white p-4">
-              <div className="mb-1.5 font-mono text-[10px] uppercase tracking-widest text-ink-soft">Today's Cancelled</div>
-              <div className="font-display text-xl font-semibold text-navy">{fmtNumber(credit.todayCancelled)}</div>
-            </div>
-            <div className="bg-white p-4">
-              <div className="mb-1.5 font-mono text-[10px] uppercase tracking-widest text-ink-soft">Total Amount</div>
-              <div className="font-display text-xl font-semibold text-navy">{fmtNumber(credit.totalAmount)}</div>
-            </div>
-            <div className="bg-white p-4">
-              <div className="mb-1.5 font-mono text-[10px] uppercase tracking-widest text-ink-soft">Delivery Charge</div>
-              <div className="font-display text-xl font-semibold text-navy">{fmtNumber(credit.totalDeliveryCharge)}</div>
-            </div>
-            <div className="bg-white p-4">
-              <div className="mb-1.5 font-mono text-[10px] uppercase tracking-widest text-ink-soft">Paid</div>
-              <div className="font-display text-xl font-semibold text-navy">{fmtNumber(credit.totalPaid)}</div>
-            </div>
-            <div className="bg-white p-4">
-              <div className="mb-1.5 font-mono text-[10px] uppercase tracking-widest text-ink-soft">Balance</div>
-              <div className={`font-display text-xl font-semibold ${credit.balance > 0 ? "text-cancelled" : "text-delivered"}`}>
+      {!credit ? (
+        <p className="mt-4 text-sm text-[#8B93A7]">Loading…</p>
+      ) : (
+        <>
+          <section className="vp-in mt-3 flex items-end justify-between rounded-2xl border-[1.5px] border-[#D9B55A] px-4 py-4" style={{ animationDelay: ".1s" }}>
+            <div>
+              <div className="text-[11px] text-[#8B93A7]">Balance</div>
+              <div className="mt-0.5 text-[26px] font-semibold tabular-nums" style={{ color: owed(credit.balance) }}>
                 {fmtNumber(credit.balance)}
               </div>
             </div>
-            <div className="border border-brass/40 bg-brass/10 p-4" title="Total of Delivered items minus their delivery charge, minus what's already been paid">
-              <div className="mb-1.5 font-mono text-[10px] uppercase tracking-widest text-ink-soft">Delivered Balance</div>
-              <div className={`font-display text-xl font-semibold ${credit.deliveredBalance > 0 ? "text-cancelled" : "text-delivered"}`}>
+            <div className="text-right">
+              <div className="text-[11px] text-[#8B93A7]">Delivered balance</div>
+              <div className="mt-0.5 text-[17px] font-semibold tabular-nums" style={{ color: owed(credit.deliveredBalance) }}>
                 {fmtNumber(credit.deliveredBalance)}
               </div>
             </div>
-          </div>
-        )}
+          </section>
 
-        <div className="mb-8 border border-line bg-white p-5">
-          <h2 className="mb-3 border-b border-line pb-2.5 font-display text-[17px] font-semibold text-navy">
-            Payment History
-          </h2>
-          {payments.length === 0 ? (
-            <p className="text-sm text-ink-soft">No payments recorded yet.</p>
-          ) : (
-            <div className="table-wrap"><table className="data-table">
-              <thead>
-                <tr>
-                  <th>Date</th>
-                  <th className="text-right">Amount</th>
-                  <th>Note</th>
-                </tr>
-              </thead>
-              <tbody>
-                {payments.map((p) => (
-                  <tr key={p.id}>
-                    <td>{p.date.slice(0, 10)}</td>
-                    <td className="text-right font-mono">{fmtNumber(p.amount)}</td>
-                    <td className="text-ink-soft">{p.note || "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table></div>
-          )}
-        </div>
+          <section className="vp-in mt-3 rounded-2xl bg-[#131927] px-4 py-1" style={{ animationDelay: ".15s" }}>
+            {rows.map(([label, val], i) => {
+              const strong = label === "Total amount";
+              return (
+                <div key={label} className={`flex justify-between py-2.5 text-[13px] ${i ? "border-t border-[#1F2636]" : ""} ${strong ? "font-semibold" : ""}`}>
+                  <span className={strong ? "text-[#F2F4F8]" : "text-[#8B93A7]"}>{label}</span>
+                  <span className="tabular-nums text-[#F2F4F8]">{fmtNumber(val)}</span>
+                </div>
+              );
+            })}
+          </section>
+        </>
+      )}
 
-        <div className="border border-line bg-white p-5">
-          <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-line pb-2.5">
-            <div className="flex gap-2">
-              <button
-                onClick={() => setTab("orders")}
-                className={`rounded px-3 py-1.5 font-mono text-[11px] uppercase tracking-wide ${
-                  tab === "orders" ? "bg-navy text-paper" : "border border-line text-ink-soft hover:border-brass"
-                }`}
-              >
-                Consignments
-              </button>
-              <button
-                onClick={() => setTab("monthly")}
-                className={`rounded px-3 py-1.5 font-mono text-[11px] uppercase tracking-wide ${
-                  tab === "monthly" ? "bg-navy text-paper" : "border border-line text-ink-soft hover:border-brass"
-                }`}
-              >
-                Monthly Report
-              </button>
+      <h2 className="vp-in mb-2 mt-5 text-[14px] font-semibold text-[#F2F4F8]" style={{ animationDelay: ".2s" }}>
+        Payment history
+      </h2>
+      <section className="vp-in rounded-2xl bg-[#131927] px-4" style={{ animationDelay: ".25s" }}>
+        {payments === null ? (
+          <p className="py-4 text-sm text-[#8B93A7]">Loading…</p>
+        ) : payments.length === 0 ? (
+          <p className="py-4 text-sm text-[#8B93A7]">No payments recorded yet.</p>
+        ) : (
+          payments.map((p, i) => (
+            <div key={p.id} className={`flex items-center justify-between gap-3 py-3 ${i ? "border-t border-[#1F2636]" : ""}`}>
+              <span className="min-w-0">
+                <span className="block text-[13px] font-medium text-[#F2F4F8]">{fmtDate(p.date)}</span>
+                <span className="block truncate text-[11px] text-[#8B93A7]">{p.note || "Payment received"}</span>
+              </span>
+              <span className="shrink-0 text-[14px] font-semibold tabular-nums text-[#34D399]">AED {fmtNumber(p.amount)}</span>
             </div>
-          </div>
-
-          {tab === "orders" ? (
-            <>
-              <div className="mb-3 flex flex-wrap gap-2.5">
-                <input
-                  placeholder="Search CN No…"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  className="rounded border border-line px-2.5 py-1.5 text-sm"
-                />
-                <select
-                  value={statusFilter}
-                  onChange={(e) => setStatusFilter(e.target.value)}
-                  className="rounded border border-line px-2.5 py-1.5 text-sm"
-                >
-                  <option value="">All statuses</option>
-                  <option value="DELIVERED">Delivered</option>
-                  <option value="PENDING">Pending</option>
-                  <option value="TRANSFER">Transfer</option>
-                  <option value="CANCELLED">Cancelled</option>
-                </select>
-                <input
-                  type="date"
-                  value={fromDate}
-                  onChange={(e) => setFromDate(e.target.value)}
-                  className="rounded border border-line px-2.5 py-1.5 text-sm"
-                />
-                <span className="self-center text-xs text-ink-soft">to</span>
-                <input
-                  type="date"
-                  value={toDate}
-                  onChange={(e) => setToDate(e.target.value)}
-                  className="rounded border border-line px-2.5 py-1.5 text-sm"
-                />
-                {(fromDate || toDate) && (
-                  <button
-                    onClick={() => {
-                      setFromDate("");
-                      setToDate("");
-                    }}
-                    className="rounded border border-line px-2.5 py-1.5 text-xs text-ink-soft hover:border-brass"
-                  >
-                    Clear dates
-                  </button>
-                )}
-                <select
-                  value={emirateFilter}
-                  onChange={(e) => setEmirateFilter(e.target.value)}
-                  className="rounded border border-line px-2.5 py-1.5 text-sm"
-                >
-                  <option value="">All emirates</option>
-                  {EMIRATES.map((em) => (
-                    <option key={em} value={em}>
-                      {em}
-                    </option>
-                  ))}
-                </select>
-                <input
-                  type="number"
-                  placeholder="Min AED"
-                  value={minAmount}
-                  onChange={(e) => setMinAmount(e.target.value)}
-                  className="w-24 rounded border border-line px-2.5 py-1.5 text-sm"
-                />
-                <input
-                  type="number"
-                  placeholder="Max AED"
-                  value={maxAmount}
-                  onChange={(e) => setMaxAmount(e.target.value)}
-                  className="w-24 rounded border border-line px-2.5 py-1.5 text-sm"
-                />
-              </div>
-              <div className="table-scroll">
-                <table className="data-table">
-                  <thead>
-                    <tr>
-                      <th>Date</th>
-                      <th>CN No.</th>
-                      <th className="text-right">Total</th>
-                      <th className="text-right">DL Charge</th>
-                      <th>Emirate</th>
-                      <th>Status</th>
-                      <th>Reason</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {filtered.length === 0 ? (
-                      <tr>
-                        <td colSpan={7} className="py-8 text-center text-ink-soft">
-                          No consignments found.
-                        </td>
-                      </tr>
-                    ) : (
-                      filtered.map((o) => (
-                        <Fragment key={o.id}>
-                        <tr className={openId === o.id ? "bg-paper-2" : ""}>
-                          <td>{o.date.slice(0, 10)}</td>
-                          <td className="font-mono">
-                            <button onClick={() => setOpenId(openId === o.id ? null : o.id)} className="whitespace-nowrap text-left hover:text-brass hover:underline">
-                              {openId === o.id ? "▾" : "▸"} {o.cnNo}
-                              {o.booking && <span className="ml-1"><Icon name="user" /></span>}
-                            </button>
-                            {o.booking && <div className="text-[11px] text-ink-soft">{o.booking.customerName}</div>}
-                          </td>
-                          <td className="text-right font-mono">{fmtNumber(o.total)}</td>
-                          <td className="text-right font-mono">{fmtNumber(o.deliveryCharge)}</td>
-                          <td>{o.emirate}</td>
-                          <td>
-                            <span className={`rounded px-2 py-1 font-mono text-[10px] font-bold uppercase tracking-wide ${statusClass(o.status)}`}>
-                              {o.status}
-                            </span>
-                          </td>
-                          <td className="max-w-[160px] truncate text-ink-soft" title={o.remarks || ""}>
-                            {o.remarks || "—"}
-                          </td>
-                        </tr>
-                        {openId === o.id && (
-                          <tr className="bg-paper">
-                            <td colSpan={7} className="py-3">
-                              <OrderDetails booking={o.booking} cnNo={o.cnNo} vendorName={vendor.name} total={o.total} />
-                            </td>
-                          </tr>
-                        )}
-                        </Fragment>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </>
-          ) : (
-            <>
-              <div className="mb-4 flex items-center gap-2">
-                <input
-                  type="month"
-                  value={month}
-                  onChange={(e) => setMonth(e.target.value)}
-                  className="rounded border border-line px-2.5 py-1.5 text-sm"
-                />
-              </div>
-              {!monthly ? (
-                <p className="text-sm text-ink-soft">Loading…</p>
-              ) : (
-                <>
-                  <div className="mb-5 grid grid-cols-2 gap-px border border-line bg-line sm:grid-cols-4">
-                    <div className="bg-white p-4">
-                      <div className="mb-1.5 font-mono text-[10px] uppercase tracking-widest text-ink-soft">Delivered</div>
-                      <div className="font-display text-xl font-semibold text-navy">{monthly.summary.delivered}</div>
-                    </div>
-                    <div className="bg-white p-4">
-                      <div className="mb-1.5 font-mono text-[10px] uppercase tracking-widest text-ink-soft">Sales</div>
-                      <div className="font-display text-xl font-semibold text-navy">{fmtNumber(monthly.summary.totalSales)}</div>
-                    </div>
-                    <div className="bg-white p-4">
-                      <div className="mb-1.5 font-mono text-[10px] uppercase tracking-widest text-ink-soft">DL Charge</div>
-                      <div className="font-display text-xl font-semibold text-navy">{fmtNumber(monthly.summary.totalDeliveryCharge)}</div>
-                    </div>
-                    <div className="bg-white p-4">
-                      <div className="mb-1.5 font-mono text-[10px] uppercase tracking-widest text-ink-soft">Cancelled</div>
-                      <div className="font-display text-xl font-semibold text-navy">{monthly.summary.cancelled}</div>
-                    </div>
-                  </div>
-                  <div className="table-scroll">
-                    <table className="data-table">
-                      <thead>
-                        <tr>
-                          <th>Date</th>
-                          <th className="text-right">Delivered</th>
-                          <th className="text-right">Pending</th>
-                          <th className="text-right">Transfer</th>
-                          <th className="text-right">Cancelled</th>
-                          <th className="text-right">Sales</th>
-                          <th className="text-right">DL Charge</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {monthly.dailyBreakdown.length === 0 ? (
-                          <tr>
-                            <td colSpan={7} className="py-8 text-center text-ink-soft">
-                              No activity this month.
-                            </td>
-                          </tr>
-                        ) : (
-                          monthly.dailyBreakdown.map((d) => (
-                            <tr key={d.date}>
-                              <td>{fmtDate(d.date)}</td>
-                              <td className="text-right font-mono">{d.delivered}</td>
-                              <td className="text-right font-mono">{d.pending}</td>
-                              <td className="text-right font-mono">{d.transferred}</td>
-                              <td className="text-right font-mono">{d.cancelled}</td>
-                              <td className="text-right font-mono">{fmtNumber(d.totalSales)}</td>
-                              <td className="text-right font-mono">{fmtNumber(d.totalDeliveryCharge)}</td>
-                            </tr>
-                          ))
-                        )}
-                      </tbody>
-                    </table>
-                  </div>
-                </>
-              )}
-            </>
-          )}
-        </div>
-      </div>
+          ))
+        )}
+      </section>
     </div>
   );
 }
 
-export default function VendorPortalPage() {
+export default function VendorAccountPage() {
   return (
     <VendorAuthProvider>
-      <VendorPortalContent />
+      <VendorShell>
+        <Account />
+      </VendorShell>
     </VendorAuthProvider>
   );
 }

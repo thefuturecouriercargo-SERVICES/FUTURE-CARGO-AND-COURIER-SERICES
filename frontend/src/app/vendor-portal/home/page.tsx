@@ -1,0 +1,229 @@
+"use client";
+
+import { useCallback, useEffect, useRef, useState } from "react";
+import { apiFetch } from "@/lib/api";
+import { fmtNumber, fmtDateLong } from "@/lib/format";
+import { VendorAuthProvider, useVendorAuth } from "@/context/VendorAuthContext";
+import VendorShell from "@/components/VendorShell";
+import { useLiveRefresh } from "@/lib/useLiveRefresh";
+import { OrderBookingDetails } from "@/types";
+import { DailyData, VendorCardItem, VendorOrderCard, dubaiToday, useCountUp } from "@/components/VendorCards";
+
+interface SearchResponse {
+  orders: {
+    id: string;
+    cnNo: number;
+    status: string;
+    total: number;
+    emirate: string;
+    remarks?: string | null;
+    booking?: OrderBookingDetails | null;
+  }[];
+}
+
+function Tile({ label, value, color, delay }: { label: string; value: number; color: string; delay: number }) {
+  const v = useCountUp(value);
+  return (
+    <div className="vp-in rounded-[14px] bg-[#131927] px-4 py-3" style={{ animationDelay: `${delay}s` }}>
+      <div className="text-[11px] text-[#8B93A7]">{label}</div>
+      <div className="mt-1 text-[20px] font-semibold tabular-nums" style={{ color }}>
+        {fmtNumber(v)}
+      </div>
+    </div>
+  );
+}
+
+function StatusChart({ pending, delivered, cancelled }: { pending: number; delivered: number; cancelled: number }) {
+  const total = pending + delivered + cancelled;
+  const [grow, setGrow] = useState(0);
+  useEffect(() => {
+    const t = setTimeout(() => setGrow(1), 120);
+    return () => clearTimeout(t);
+  }, []);
+  // Small bounce on the Delivered count whenever a new delivery comes in.
+  const prev = useRef(delivered);
+  const [bump, setBump] = useState(0);
+  useEffect(() => {
+    if (delivered > prev.current) setBump((b) => b + 1);
+    prev.current = delivered;
+  }, [delivered]);
+
+  const C = 2 * Math.PI * 52;
+  const gap = 2;
+  const seg = (n: number) => (total ? Math.max(0, (n / total) * C * grow - (n > 0 ? gap : 0)) : 0);
+  const startP = total ? (delivered / total) * C * grow : 0;
+  const startC = total ? ((delivered + pending) / total) * C * grow : 0;
+  const pct = (n: number) => (total ? `${Math.round((n / total) * 100)}%` : "0%");
+  const t = useCountUp(total);
+  const p = useCountUp(pending);
+  const d = useCountUp(delivered);
+  const c = useCountUp(cancelled);
+  const ring = { transition: "stroke-dasharray .7s cubic-bezier(.2,.7,.2,1), stroke-dashoffset .7s cubic-bezier(.2,.7,.2,1)" };
+  const rows = [
+    { label: "Pending", val: p, pct: pct(pending), color: "#F5B942", br: "vp-br1" },
+    { label: "Delivered", val: d, pct: pct(delivered), color: "#34D399", br: "vp-br2", bump: true },
+    { label: "Cancelled", val: c, pct: pct(cancelled), color: "#F87171", br: "vp-br3" },
+  ];
+
+  return (
+    <section className="vp-in mt-4 rounded-[18px] border border-[#1F2636] bg-[#131927] p-4" style={{ animationDelay: ".5s" }}>
+      <div className="flex items-center gap-2">
+        <span className="text-[14px] font-bold tracking-wide text-[#F2F4F8]">Delivery status</span>
+        <span className="flex h-[22px] items-center gap-1.5 rounded-full bg-[#10291E] px-2 text-[10px] font-semibold text-[#34D399]">
+          <span className="vp-pulse h-1.5 w-1.5 rounded-full bg-[#34D399]" />
+          Live
+        </span>
+      </div>
+      <div className="mt-3 flex items-center gap-4">
+        <div className="relative h-[132px] w-[132px] shrink-0">
+          <svg width="132" height="132" viewBox="0 0 132 132" role="img" aria-label={`${delivered} of ${total} delivered`}>
+            <circle cx="66" cy="66" r="52" fill="none" stroke="#1F2636" strokeWidth="16" />
+            <circle className="vp-br2" cx="66" cy="66" r="52" fill="none" stroke="#34D399" strokeWidth="16" strokeDasharray={`${seg(delivered)} ${C}`} transform="rotate(-90 66 66)" style={ring} />
+            <circle className="vp-br1" cx="66" cy="66" r="52" fill="none" stroke="#F5B942" strokeWidth="16" strokeDasharray={`${seg(pending)} ${C}`} strokeDashoffset={-startP} transform="rotate(-90 66 66)" style={ring} />
+            <circle className="vp-br3" cx="66" cy="66" r="52" fill="none" stroke="#F87171" strokeWidth="16" strokeDasharray={`${seg(cancelled)} ${C}`} strokeDashoffset={-startC} transform="rotate(-90 66 66)" style={ring} />
+          </svg>
+          <div className="absolute inset-0 flex flex-col items-center justify-center">
+            <div className="text-[24px] font-bold leading-none text-[#F2F4F8]">{fmtNumber(t)}</div>
+            <div className="mt-1 text-[9px] tracking-widest text-[#8B93A7]">Total</div>
+          </div>
+        </div>
+        <div className="min-w-0 flex-1">
+          {rows.map((r, i) => (
+            <div key={r.label} className={`flex items-center gap-2.5 py-2 ${i ? "border-t border-[#1F2636]" : ""}`}>
+              <span className={`${r.br} h-2.5 w-2.5 shrink-0 rounded-[3px]`} style={{ background: r.color }} />
+              <span className="flex-1 text-[11px] tracking-wide text-[#B7BECC]">{r.label}</span>
+              <span key={r.bump ? bump : 0} className={`${r.bump && bump ? "vp-bump" : ""} text-[15px] font-semibold tabular-nums`} style={{ color: r.color }}>
+                {fmtNumber(r.val)}
+              </span>
+              <span className="w-9 text-right text-[10px] text-[#8B93A7]">{r.pct}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function Home() {
+  const { vendor } = useVendorAuth();
+  const [data, setData] = useState<DailyData | null>(null);
+  const [q, setQ] = useState("");
+  const [hits, setHits] = useState<VendorCardItem[] | null>(null);
+  const [searching, setSearching] = useState(false);
+  const [openKey, setOpenKey] = useState<string | null>(null);
+
+  const load = useCallback(async () => {
+    setData(await apiFetch<DailyData>("/vendor-portal/daily", { query: { date: dubaiToday() } }));
+  }, []);
+  useLiveRefresh(load);
+  useEffect(() => {
+    if (vendor) load();
+  }, [vendor, load]);
+
+  useEffect(() => {
+    const term = q.trim();
+    if (term.length < 2) {
+      setHits(null);
+      return;
+    }
+    setSearching(true);
+    const t = setTimeout(async () => {
+      try {
+        const r = await apiFetch<SearchResponse>("/vendor-portal/search", { query: { q: term } });
+        const list = r.orders.map((o) => ({
+          key: `s-${o.id}`,
+          cnNo: o.cnNo,
+          name: o.booking?.customerName ?? "",
+          emirate: o.emirate,
+          amount: o.total,
+          prepaid: o.total === 0 && !!o.booking,
+          status: o.status,
+          note: o.remarks,
+          booking: o.booking,
+        }));
+        setHits(list);
+        if (list.length === 1) setOpenKey(list[0].key);
+      } catch {
+        setHits([]);
+      } finally {
+        setSearching(false);
+      }
+    }, 350);
+    return () => clearTimeout(t);
+  }, [q]);
+
+  const s = data?.summary;
+  const tiles = s
+    ? [
+        { label: "Consignments", value: s.total, color: "#F2F4F8" },
+        { label: "Delivered", value: s.delivered, color: "#34D399" },
+        { label: "Out for delivery", value: s.pending, color: "#D9B55A" },
+        { label: "Cancelled", value: s.cancelled, color: "#F2F4F8" },
+        { label: "Awaiting pickup", value: s.awaitingPickup, color: "#F2F4F8" },
+        { label: "Delivered (AED)", value: s.deliveredAmount, color: "#34D399" },
+      ]
+    : [];
+
+  return (
+    <div className="mx-auto max-w-xl">
+      <label className="vp-search vp-in flex h-[50px] items-center gap-2.5 rounded-[14px] border-[1.5px] border-[#D9B55A] bg-[#131927] px-4 text-[#D9B55A] transition">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+          <circle cx="11" cy="11" r="7" />
+          <path d="M20 20l-3.5-3.5" />
+        </svg>
+        <input
+          value={q}
+          onChange={(e) => setQ(e.target.value)}
+          placeholder="Search CN no., name or phone"
+          className="min-w-0 flex-1 border-0 bg-transparent text-[14px] text-[#F2F4F8] outline-none placeholder:text-[#8B93A7]"
+          aria-label="Search consignments"
+        />
+        {q && (
+          <button type="button" aria-label="Clear search" onClick={() => setQ("")} className="text-[#8B93A7]">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden>
+              <path d="M6 6l12 12M18 6L6 18" />
+            </svg>
+          </button>
+        )}
+      </label>
+
+      {q.trim().length >= 2 && (
+        <div className="mt-3 space-y-2">
+          {searching && <p className="text-sm text-[#8B93A7]">Searching…</p>}
+          {!searching && hits && hits.length === 0 && <p className="text-sm text-[#8B93A7]">Nothing found for “{q.trim()}”.</p>}
+          {hits?.map((h, i) => (
+            <VendorOrderCard key={h.key} item={h} open={openKey === h.key} onToggle={() => setOpenKey(openKey === h.key ? null : h.key)} vendorName={vendor?.name} delay={i * 0.04} />
+          ))}
+        </div>
+      )}
+
+      <div className="vp-in mt-5 flex items-baseline justify-between" style={{ animationDelay: ".08s" }}>
+        <h1 className="text-[18px] font-semibold text-[#F2F4F8]">Today</h1>
+        <span className="text-[11px] text-[#8B93A7]">{data ? fmtDateLong(data.date) : ""}</span>
+      </div>
+
+      {!data ? (
+        <p className="mt-4 text-sm text-[#8B93A7]">Loading…</p>
+      ) : (
+        <>
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            {tiles.map((t, i) => (
+              <Tile key={t.label} label={t.label} value={t.value} color={t.color} delay={0.14 + i * 0.06} />
+            ))}
+          </div>
+          <StatusChart pending={s!.pending} delivered={s!.delivered} cancelled={s!.cancelled} />
+        </>
+      )}
+    </div>
+  );
+}
+
+export default function VendorHomePage() {
+  return (
+    <VendorAuthProvider>
+      <VendorShell>
+        <Home />
+      </VendorShell>
+    </VendorAuthProvider>
+  );
+}
