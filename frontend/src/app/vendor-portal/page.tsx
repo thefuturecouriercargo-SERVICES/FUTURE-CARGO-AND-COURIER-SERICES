@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
+import { peek, keep } from "@/lib/vendorCache";
+import VendorSkeleton from "@/components/VendorSkeleton";
 import { fmtNumber, fmtDate } from "@/lib/format";
 import { VendorAuthProvider, useVendorAuth } from "@/context/VendorAuthContext";
 import VendorShell from "@/components/VendorShell";
@@ -34,16 +36,16 @@ interface VendorPayment {
 function Account() {
   const { vendor } = useVendorAuth();
   const [date, setDate] = useState(dubaiToday());
-  const [credit, setCredit] = useState<CreditSummary | null>(null);
-  const [payments, setPayments] = useState<VendorPayment[] | null>(null);
+  const [credit, setCredit] = useState<CreditSummary | null>(() => peek<CreditSummary>(`credit:${dubaiToday()}`));
+  const [payments, setPayments] = useState<VendorPayment[] | null>(() => peek<VendorPayment[]>("payments"));
 
   const load = useCallback(async () => {
     const [c, p] = await Promise.all([
       apiFetch<CreditSummary>("/vendor-portal/credit", { query: { date } }),
       apiFetch<VendorPayment[]>("/vendor-portal/credit/payments"),
     ]);
-    setCredit(c);
-    setPayments(p);
+    setCredit(keep(`credit:${date}`, c));
+    setPayments(keep("payments", p));
   }, [date]);
   useLiveRefresh(load);
   useEffect(() => {
@@ -73,7 +75,7 @@ function Account() {
       </div>
 
       {!credit ? (
-        <p className="mt-4 text-sm text-[#8B93A7]">Loading…</p>
+        <div className="mt-3"><VendorSkeleton rows={4} /></div>
       ) : (
         <>
           <section className="vp-in flex items-end justify-between rounded-2xl border-[1.5px] border-[#D9B55A] px-4 py-4" style={{ animationDelay: ".1s" }}>
@@ -110,7 +112,7 @@ function Account() {
       </h2>
       <section className="vp-in rounded-2xl bg-[#131927] px-4" style={{ animationDelay: ".25s" }}>
         {payments === null ? (
-          <p className="py-4 text-sm text-[#8B93A7]">Loading…</p>
+          <VendorSkeleton rows={3} />
         ) : payments.length === 0 ? (
           <p className="py-4 text-sm text-[#8B93A7]">No payments recorded yet.</p>
         ) : (

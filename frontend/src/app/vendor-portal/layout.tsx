@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import UpdatePopup from "@/components/UpdatePopup";
 
 // Vendor pages use their own home-screen manifest, so "Add to Home Screen"
 // from the vendor portal opens the vendor portal — not the admin app.
@@ -12,5 +13,10 @@ export const metadata: Metadata = {
 };
 
 export default function VendorLayout({ children }: { children: React.ReactNode }) {
-  return children;
+  return (
+    <>
+      {children}
+      <UpdatePopup portal="vendor" />
+    </>
+  );
 }

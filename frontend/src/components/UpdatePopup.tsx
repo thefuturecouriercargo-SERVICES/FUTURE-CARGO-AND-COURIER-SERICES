@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 /**
- * Full-screen "UPDATE REQUIRED" popup for the driver and admin portals.
+ * Full-screen "UPDATE REQUIRED" popup for the driver, admin and vendor portals.
  * Opens automatically whenever a new version is deployed: the page's own build
  * ID is compared with the server's (/app-version) every minute and when the
  * app comes back to the screen. UPDATE NOW fills a bar to 100% and reloads.
@@ -12,7 +12,7 @@ import { useEffect, useState } from "react";
 const MY_BUILD = process.env.NEXT_PUBLIC_BUILD_ID || "";
 const GOLD = "#C9A24A";
 
-export default function UpdatePopup({ portal }: { portal: "driver" | "admin" }) {
+export default function UpdatePopup({ portal }: { portal: "driver" | "admin" | "vendor" }) {
   const [open, setOpen] = useState(false);
   const [features, setFeatures] = useState<string[]>([]);
   const [progress, setProgress] = useState<number | null>(null);

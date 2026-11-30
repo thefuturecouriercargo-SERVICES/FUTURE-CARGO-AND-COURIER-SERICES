@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { apiFetch } from "@/lib/api";
+import { peek, keep } from "@/lib/vendorCache";
+import VendorSkeleton from "@/components/VendorSkeleton";
 import { fmtNumber, fmtDateLong } from "@/lib/format";
 import { VendorAuthProvider, useVendorAuth } from "@/context/VendorAuthContext";
 import VendorShell from "@/components/VendorShell";
@@ -106,14 +108,15 @@ function StatusChart({ pending, delivered, cancelled }: { pending: number; deliv
 
 function Home() {
   const { vendor } = useVendorAuth();
-  const [data, setData] = useState<DailyData | null>(null);
+  const [data, setData] = useState<DailyData | null>(() => peek<DailyData>(`daily:${dubaiToday()}`));
   const [q, setQ] = useState("");
   const [hits, setHits] = useState<VendorCardItem[] | null>(null);
   const [searching, setSearching] = useState(false);
   const [openKey, setOpenKey] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    setData(await apiFetch<DailyData>("/vendor-portal/daily", { query: { date: dubaiToday() } }));
+    const d = dubaiToday();
+    setData(keep(`daily:${d}`, await apiFetch<DailyData>("/vendor-portal/daily", { query: { date: d } })));
   }, []);
   useLiveRefresh(load);
   useEffect(() => {
@@ -203,7 +206,7 @@ function Home() {
       </div>
 
       {!data ? (
-        <p className="mt-4 text-sm text-[#8B93A7]">Loading…</p>
+        <div className="mt-3"><VendorSkeleton rows={6} tiles /></div>
       ) : (
         <>
           <div className="mt-2.5 grid grid-cols-2 gap-2">

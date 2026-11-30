@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
+import { peek, keep } from "@/lib/vendorCache";
+import VendorSkeleton from "@/components/VendorSkeleton";
 import { fmtNumber } from "@/lib/format";
 import { VendorAuthProvider, useVendorAuth } from "@/context/VendorAuthContext";
 import VendorShell from "@/components/VendorShell";
@@ -18,12 +20,12 @@ interface NewEntriesData {
 function Daily() {
   const { vendor } = useVendorAuth();
   const [date, setDate] = useState(dubaiToday());
-  const [data, setData] = useState<NewEntriesData | null>(null);
+  const [data, setData] = useState<NewEntriesData | null>(() => peek<NewEntriesData>(`new:${dubaiToday()}`));
   const [flip, setFlip] = useState(0);
   const [openKey, setOpenKey] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    setData(await apiFetch<NewEntriesData>("/vendor-portal/new-entries", { query: { date } }));
+    setData(keep(`new:${date}`, await apiFetch<NewEntriesData>("/vendor-portal/new-entries", { query: { date } })));
   }, [date]);
   useLiveRefresh(load);
   useEffect(() => {
@@ -75,7 +77,7 @@ function Daily() {
       </div>
 
       {!data ? (
-        <p className="mt-2 text-sm text-[#8B93A7]">Loading…</p>
+        <div className="mt-2"><VendorSkeleton rows={6} /></div>
       ) : (
         <>
           <div className="space-y-2">

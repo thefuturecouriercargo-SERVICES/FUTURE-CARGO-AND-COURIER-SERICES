@@ -2,6 +2,8 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { apiFetch } from "@/lib/api";
+import { peek, keep } from "@/lib/vendorCache";
+import VendorSkeleton from "@/components/VendorSkeleton";
 import { VendorAuthProvider, useVendorAuth } from "@/context/VendorAuthContext";
 import VendorShell from "@/components/VendorShell";
 import { useLiveRefresh } from "@/lib/useLiveRefresh";
@@ -12,13 +14,14 @@ const OUT = new Set(["PENDING", "TRANSFER"]);
 
 function Orders() {
   const { vendor } = useVendorAuth();
-  const [data, setData] = useState<DailyData | null>(null);
+  const [data, setData] = useState<DailyData | null>(() => peek<DailyData>(`daily:${dubaiToday()}`));
   const [tab, setTab] = useState<Tab>("all");
   const [flip, setFlip] = useState(0);
   const [openKey, setOpenKey] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    setData(await apiFetch<DailyData>("/vendor-portal/daily", { query: { date: dubaiToday() } }));
+    const d = dubaiToday();
+    setData(keep(`daily:${d}`, await apiFetch<DailyData>("/vendor-portal/daily", { query: { date: d } })));
   }, []);
   useLiveRefresh(load);
   useEffect(() => {
@@ -66,7 +69,7 @@ function Orders() {
       </div>
 
       <div className="space-y-2">
-        {!data && <p className="text-sm text-[#8B93A7]">Loading…</p>}
+        {!data && <VendorSkeleton rows={6} />}
         {data && shown.length === 0 && <p className="py-8 text-center text-sm text-[#8B93A7]">No orders here today.</p>}
         {shown.map((it, i) => (
           <VendorOrderCard

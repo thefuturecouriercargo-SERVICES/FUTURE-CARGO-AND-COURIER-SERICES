@@ -837,10 +837,17 @@ input[type="url"]::placeholder {
 @keyframes vpDraw { to { stroke-dashoffset: 0; } }
 @keyframes vpFlip { from { opacity: 0; transform: perspective(600px) rotateX(-70deg); } to { opacity: 1; transform: none; } }
 .vp-flip { animation: vpFlip .45s cubic-bezier(.2,.7,.2,1) both; transform-origin: top; }
+/* Page change: new page fades up; first-load cards shimmer; small gold spinner */
+@keyframes vpPage { from { opacity: 0; } to { opacity: 1; } }
+.vp-page { animation: vpPage .28s cubic-bezier(.2,.7,.2,1) both; }
+@keyframes vpShimmer { 0%, 100% { background: #131927; } 50% { background: #182033; } }
+.vp-shimmer { animation: vpShimmer 1.2s ease-in-out infinite; background: #131927; }
+@keyframes vpSpin { to { transform: rotate(360deg); } }
+.vp-spin { animation: vpSpin .8s linear infinite; }
 
 .vp-press:active { transform: scale(0.98); }
 @media (prefers-reduced-motion: reduce) {
-  .vp-in, .vp-in-b, .vp-bump, .vp-br1, .vp-br2, .vp-br3, .vp-pulse, .vp-fill-a, .vp-fill-b, .vp-roll-a, .vp-roll-b, .vp-toast, .vp-flip { animation: none !important; }
+  .vp-in, .vp-in-b, .vp-bump, .vp-br1, .vp-br2, .vp-br3, .vp-pulse, .vp-fill-a, .vp-fill-b, .vp-roll-a, .vp-roll-b, .vp-toast, .vp-flip, .vp-page, .vp-shimmer { animation: none !important; }
   .vp-draw { stroke-dashoffset: 0 !important; animation: none !important; }
 }
 

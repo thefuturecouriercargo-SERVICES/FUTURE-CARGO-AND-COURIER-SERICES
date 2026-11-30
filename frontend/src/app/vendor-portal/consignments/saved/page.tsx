@@ -10,6 +10,8 @@ import VendorShell from "@/components/VendorShell";
 import OrderDetails from "@/components/OrderDetails";
 import { Booking } from "@/types";
 import { useLiveRefresh } from "@/lib/useLiveRefresh";
+import { peek, keep } from "@/lib/vendorCache";
+import VendorSkeleton from "@/components/VendorSkeleton";
 
 type Status = "AWAITING_PICKUP" | "ACCEPTED" | "";
 
@@ -41,7 +43,7 @@ const mini = "inline-flex h-[30px] items-center gap-1.5 rounded-[8px] border bor
 function Saved() {
   const { vendor } = useVendorAuth();
   const router = useRouter();
-  const [bookings, setBookings] = useState<Booking[] | null>(null);
+  const [bookings, setBookings] = useState<Booking[] | null>(() => peek<Booking[]>("bookings"));
   const [date, setDate] = useState(todayStr());
   const [status, setStatus] = useState<Status>("AWAITING_PICKUP");
   const [sel, setSel] = useState<Set<string>>(new Set());
@@ -52,7 +54,7 @@ function Saved() {
 
   const load = useCallback(async () => {
     const res = await apiFetch<{ bookings: Booking[] }>("/vendor-portal/bookings");
-    setBookings(res.bookings);
+    setBookings(keep("bookings", res.bookings));
   }, []);
   useLiveRefresh(load);
   useEffect(() => {
@@ -200,7 +202,7 @@ function Saved() {
 
       {error && <p className="mb-2 text-[11px] text-[#F87171]">{error}</p>}
       {!bookings ? (
-        <p className="py-6 text-center text-[12px] text-[#8B93A7]">Loading…</p>
+        <VendorSkeleton rows={6} />
       ) : shown.length === 0 ? (
         <p className="py-10 text-center text-[12px] text-[#8B93A7]">{search ? `Nothing found for “${q.trim()}”.` : "No consignments here for this day."}</p>
       ) : (

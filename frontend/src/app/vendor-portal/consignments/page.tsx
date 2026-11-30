@@ -11,6 +11,7 @@ import VendorQuickForm from "@/components/VendorQuickForm";
 import PhotoBulkEntry from "@/components/PhotoBulkEntry";
 import { Booking, BookingInput } from "@/types";
 import { useLiveRefresh } from "@/lib/useLiveRefresh";
+import { peek, keep } from "@/lib/vendorCache";
 
 const dubaiDay = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { timeZone: "Asia/Dubai" });
 
@@ -18,7 +19,7 @@ const dubaiDay = (iso: string) => new Date(iso).toLocaleDateString("en-CA", { ti
 function NewConsignment() {
   const { vendor } = useVendorAuth();
   const router = useRouter();
-  const [bookings, setBookings] = useState<Booking[]>([]);
+  const [bookings, setBookings] = useState<Booking[]>(() => peek<Booking[]>("bookings") ?? []);
   const [editing, setEditing] = useState<Booking | null>(null);
   const [showPhotos, setShowPhotos] = useState(false);
   const [saved, setSaved] = useState<{ b: Booking; k: number } | null>(null);
@@ -26,7 +27,7 @@ function NewConsignment() {
 
   const load = useCallback(async () => {
     const res = await apiFetch<{ bookings: Booking[] }>("/vendor-portal/bookings");
-    setBookings(res.bookings);
+    setBookings(keep("bookings", res.bookings));
     return res.bookings;
   }, []);
   useLiveRefresh(load);

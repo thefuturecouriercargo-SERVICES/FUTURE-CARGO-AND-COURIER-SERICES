@@ -3,6 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { apiFetch, ApiClientError, VENDOR_TAB_KEY, vendorTabToken } from "@/lib/api";
+import { forgetAll } from "@/lib/vendorCache";
 
 const keepTabToken = (t?: string) => {
   try {
@@ -27,11 +28,15 @@ interface VendorAuthContextValue {
   refresh: () => Promise<void>;
 }
 
+// Signed-in vendor kept while the app is open, so moving between pages
+// doesn't blank the screen with "Loading…" while /me is asked again.
+let knownVendor: VendorUser | null = null;
+
 const VendorAuthContext = createContext<VendorAuthContextValue | undefined>(undefined);
 
 export function VendorAuthProvider({ children }: { children: React.ReactNode }) {
-  const [vendor, setVendor] = useState<VendorUser | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [vendor, setVendor] = useState<VendorUser | null>(knownVendor);
+  const [loading, setLoading] = useState(!knownVendor);
   const router = useRouter();
 
   const refresh = useCallback(async () => {
@@ -39,8 +44,10 @@ export function VendorAuthProvider({ children }: { children: React.ReactNode }) 
       const me = await apiFetch<VendorUser & { token?: string }>("/vendor-auth/me");
       // First load in this tab: pin the tab to this vendor.
       if (!vendorTabToken() && me.token) keepTabToken(me.token);
-      setVendor({ id: me.id, name: me.name, username: me.username });
+      knownVendor = { id: me.id, name: me.name, username: me.username };
+      setVendor(knownVendor);
     } catch {
+      knownVendor = null;
       setVendor(null);
     } finally {
       setLoading(false);
@@ -57,6 +64,8 @@ export function VendorAuthProvider({ children }: { children: React.ReactNode }) 
       body: { username, password },
     });
     keepTabToken(res.token);
+    forgetAll();
+    knownVendor = res.vendor;
     setVendor(res.vendor);
     return res.vendor;
   }, []);
@@ -68,6 +77,8 @@ export function VendorAuthProvider({ children }: { children: React.ReactNode }) 
       /* ignore */
     }
     keepTabToken(undefined);
+    knownVendor = null;
+    forgetAll();
     setVendor(null);
     router.push("/vendor-login");
   }, [router]);
