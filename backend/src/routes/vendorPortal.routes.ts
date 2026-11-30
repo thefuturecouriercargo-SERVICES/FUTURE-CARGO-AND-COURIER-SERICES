@@ -454,11 +454,26 @@ router.get(
           { emirate: text },
         ],
       },
-      include: { booking: { select: PORTAL_BOOKING_SELECT }, employee: { select: { name: true } } },
+      include: { booking: { select: PORTAL_BOOKING_SELECT }, employee: { select: { name: true, isAgent: true } } },
       orderBy: [{ date: "desc" }],
       take: 100,
     });
-    res.json({ orders, bookings: [] });
+    // Also consignments still waiting for pickup (not in Daily Entry yet) — CN, name or phone.
+    const bookings = await prisma.booking.findMany({
+      where: {
+        vendorId,
+        status: { in: ["AWAITING_PICKUP", "REJECTED"] },
+        OR: [
+          ...(isCnInt(cn) ? [{ cnNo: cn }] : []),
+          { customerName: text },
+          ...(phoneIds.length ? [{ id: { in: phoneIds } }] : []),
+          { address: text },
+        ],
+      },
+      orderBy: { createdAt: "desc" },
+      take: 50,
+    });
+    res.json({ orders, bookings });
   })
 );
 

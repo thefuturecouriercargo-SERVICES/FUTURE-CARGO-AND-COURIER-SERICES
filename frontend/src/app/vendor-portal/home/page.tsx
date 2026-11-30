@@ -19,9 +19,14 @@ interface SearchResponse {
     total: number;
     emirate: string;
     remarks?: string | null;
+    resolvedAt?: string | null;
     booking?: OrderBookingDetails | null;
+    employee?: { name: string; isAgent?: boolean } | null;
   }[];
+  bookings?: (OrderBookingDetails & { id: string; cnNo: number; status: string; rejectReason?: string | null; createdAt: string })[];
 }
+
+const hhmm = (iso?: string | null) => (iso ? new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Dubai" }) : "");
 
 function Tile({ label, value, color, delay }: { label: string; value: number; color: string; delay: number }) {
   const v = useCountUp(value);
@@ -182,17 +187,38 @@ function Home() {
     const t = setTimeout(async () => {
       try {
         const r = await apiFetch<SearchResponse>("/vendor-portal/search", { query: { q: term } });
-        const list = r.orders.map((o) => ({
-          key: `s-${o.id}`,
-          cnNo: o.cnNo,
-          name: o.booking?.customerName ?? "",
-          emirate: o.emirate,
-          amount: o.total,
-          prepaid: o.total === 0 && !!o.booking,
-          status: o.status,
-          note: o.remarks,
-          booking: o.booking,
+        const waiting: VendorCardItem[] = (r.bookings ?? []).map((b) => ({
+          key: `sb-${b.id}`,
+          cnNo: b.cnNo,
+          name: b.customerName,
+          emirate: b.emirate,
+          amount: b.codAmount,
+          prepaid: b.codAmount === 0,
+          status: b.status,
+          note: b.rejectReason,
+          booking: b,
+          track: true,
+          holder: null,
+          when: b.status === "REJECTED" ? "Rejected" : `Entered ${hhmm(b.createdAt)}`,
         }));
+        const list: VendorCardItem[] = [
+          ...waiting,
+          ...r.orders.map((o) => ({
+            key: `s-${o.id}`,
+            cnNo: o.cnNo,
+            name: o.booking?.customerName ?? "",
+            emirate: o.emirate,
+            amount: o.total,
+            prepaid: o.total === 0 && !!o.booking,
+            status: o.status,
+            note: o.remarks,
+            booking: o.booking,
+            track: true,
+            holder: o.employee ?? null,
+            when:
+              o.status === "DELIVERED" ? `Delivered ${hhmm(o.resolvedAt)}`.trim() : o.status === "CANCELLED" ? `Cancelled ${hhmm(o.resolvedAt)}`.trim() : "On the way",
+          })),
+        ];
         setHits(list);
         if (list.length === 1) setOpenKey(list[0].key);
       } catch {
