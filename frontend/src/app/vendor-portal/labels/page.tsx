@@ -35,7 +35,7 @@ function Labels() {
   return (
     <LabelSheet
       bookings={bookings}
-      backHref="/vendor-portal/consignments"
+      backHref="/vendor-portal/consignments/saved"
       onPrinted={(printed) => {
         apiFetch<{ website?: { marked: number; failed: number; error?: string } }>("/vendor-portal/bookings/mark-printed", { method: "POST", body: { ids: printed } })
           .then((r: { website?: { marked: number; failed: number; error?: string } }) => {

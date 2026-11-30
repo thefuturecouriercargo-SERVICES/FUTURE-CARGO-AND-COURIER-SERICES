@@ -822,9 +822,26 @@ input[type="url"]::placeholder {
 .vp-pulse { animation: vpPulse 1.4s ease-out infinite; }
 .vp-search:focus-within { box-shadow: 0 0 0 4px rgba(217, 181, 90, 0.15); }
 .vp-press { transition: transform 0.12s; }
+/* New consignment: fields glow gold as they fill, saved count rolls up, saved message, cards flip in */
+@keyframes vpFillA { 0% { border-color: #1F2636; background: #0F1420; } 35% { border-color: #D9B55A; background: #2A2414; } 100% { border-color: rgba(217,181,90,.55); background: #0F1420; } }
+@keyframes vpFillB { 0% { border-color: #1F2636; background: #0F1420; } 35% { border-color: #D9B55A; background: #2A2414; } 100% { border-color: rgba(217,181,90,.55); background: #0F1420; } }
+.vp-fill-a { animation: vpFillA 1.1s ease both; }
+.vp-fill-b { animation: vpFillB 1.1s ease both; }
+@keyframes vpRollA { from { transform: translateY(100%); opacity: 0; } to { transform: none; opacity: 1; } }
+@keyframes vpRollB { from { transform: translateY(100%); opacity: 0; } to { transform: none; opacity: 1; } }
+.vp-roll-a { animation: vpRollA .45s cubic-bezier(.2,.7,.2,1) both; }
+.vp-roll-b { animation: vpRollB .45s cubic-bezier(.2,.7,.2,1) both; }
+@keyframes vpToast { 0% { opacity: 0; transform: translateY(30px); } 12%, 82% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(30px); } }
+.vp-toast { animation: vpToast 3.2s ease both; }
+.vp-draw { stroke-dasharray: 24; stroke-dashoffset: 24; animation: vpDraw .5s .15s ease-out forwards; }
+@keyframes vpDraw { to { stroke-dashoffset: 0; } }
+@keyframes vpFlip { from { opacity: 0; transform: perspective(600px) rotateX(-70deg); } to { opacity: 1; transform: none; } }
+.vp-flip { animation: vpFlip .45s cubic-bezier(.2,.7,.2,1) both; transform-origin: top; }
+
 .vp-press:active { transform: scale(0.98); }
 @media (prefers-reduced-motion: reduce) {
-  .vp-in, .vp-in-b, .vp-bump, .vp-br1, .vp-br2, .vp-br3, .vp-pulse { animation: none !important; }
+  .vp-in, .vp-in-b, .vp-bump, .vp-br1, .vp-br2, .vp-br3, .vp-pulse, .vp-fill-a, .vp-fill-b, .vp-roll-a, .vp-roll-b, .vp-toast, .vp-flip { animation: none !important; }
+  .vp-draw { stroke-dashoffset: 0 !important; animation: none !important; }
 }
 
 /* Vendor portal app frame: no page bounce or pull-to-refresh, no text selection flashes */
