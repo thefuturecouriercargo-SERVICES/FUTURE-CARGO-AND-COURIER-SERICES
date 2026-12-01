@@ -16,6 +16,9 @@ interface Receipt {
   amount: number;
   mime: string;
   readAmount: number | null;
+  parts?: number; // 2 = split payment (customer paid the CN in two transfers)
+  partNo?: number;
+  partsTotal?: number | null;
   readDate: string | null;
   readRef: string | null;
   readFrom: string | null;
@@ -253,7 +256,10 @@ export default function BankReceiptsPage() {
                 </tr>
               )}
               {list.map((r) => {
-                const diff = r.readAmount != null && Math.abs(r.readAmount - r.amount) >= 0.5;
+                const split = (r.parts ?? 1) > 1;
+                const diff = split
+                  ? r.partsTotal != null && Math.abs(r.partsTotal - r.amount) >= 0.5
+                  : r.readAmount != null && Math.abs(r.readAmount - r.amount) >= 0.5;
                 return (
                   <tr key={r.id} className="border-t border-line align-top">
                     <td className="p-2 font-mono font-bold text-navy">{r.cnNo}</td>
@@ -269,7 +275,13 @@ export default function BankReceiptsPage() {
                         <span className="text-ink-soft">READING…</span>
                       ) : (
                         <>
+                          {split && <span className="mb-0.5 block font-mono text-[10px] font-bold text-navy">SPLIT · RECEIPT {r.partNo} OF {r.parts}</span>}
                           <span className={diff ? "font-semibold text-cancelled" : ""}>{r.readAmount != null ? `AED ${fmtNumber(r.readAmount)}` : "AMOUNT NOT READ"}</span>
+                          {split && r.partsTotal != null && (
+                            <span className={`block text-[10px] font-bold ${diff ? "text-cancelled" : "text-delivered"}`}>
+                              BOTH = AED {fmtNumber(r.partsTotal)} {diff ? "· DOES NOT TALLY" : "· TALLIES"}
+                            </span>
+                          )}
                           {r.readDate && <span className="block text-ink-soft">{fmtDate(r.readDate)}</span>}
                           {r.readRef && <span className="block font-mono text-[10px] text-ink-soft">REF {r.readRef}</span>}
                           {r.readNote && <span className="block text-pending">{r.readNote}</span>}

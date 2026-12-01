@@ -2103,13 +2103,20 @@ function StatusModal({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   // Bank payment: the customer's transfer receipt (photo or PDF) is required — no typing.
-  const [receipt, setReceipt] = useState<File | null>(null);
+  // Up to 2 receipts — customer paid one CN in two transfers (split amount, both together tally the CN).
+  const [receipts, setReceipts] = useState<File[]>([]);
+  const receipt = receipts[0] ?? null;
   const [hasReceipt, setHasReceipt] = useState<boolean | null>(null);
+  const [hasCount, setHasCount] = useState(0);
   const receiptRef = useRef<HTMLInputElement>(null);
+  const addingSecond = useRef(false);
   useEffect(() => {
     if (payment !== "BANK" || hasReceipt !== null) return;
-    apiFetch<{ has: boolean }>(`/bank-receipts/has/${order.id}`)
-      .then((r) => setHasReceipt(r.has))
+    apiFetch<{ has: boolean; count?: number }>(`/bank-receipts/has/${order.id}`)
+      .then((r) => {
+        setHasReceipt(r.has);
+        setHasCount(r.count ?? (r.has ? 1 : 0));
+      })
       .catch(() => setHasReceipt(false));
   }, [payment, hasReceipt, order.id]);
 
@@ -2146,20 +2153,25 @@ function StatusModal({
     setBusy(true);
     setError(null);
     try {
-      if (payment === "BANK" && receipt) {
-        const isPdf = receipt.type === "application/pdf" || /\.pdf$/i.test(receipt.name);
-        if (isPdf && receipt.size > 4_400_000) throw new ApiClientError(413, "PDF IS TOO BIG — SEND A PHOTO OR SCREENSHOT INSTEAD.");
-        const dataUrl = isPdf
-          ? await new Promise<string>((ok, bad) => {
-              const fr = new FileReader();
-              fr.onload = () => ok(String(fr.result).replace(/^data:[^;]*;/, "data:application/pdf;"));
-              fr.onerror = () => bad(fr.error);
-              fr.readAsDataURL(receipt);
-            })
-          : await shrink(receipt, 1600, 0.82);
-        await apiFetch("/bank-receipts", { method: "POST", body: { orderId: order.id, dataUrl, fileName: receipt.name } });
+      if (payment === "BANK" && receipts.length) {
+        const files: { dataUrl: string; fileName: string }[] = [];
+        for (const f of receipts) {
+          const isPdf = f.type === "application/pdf" || /\.pdf$/i.test(f.name);
+          if (isPdf && f.size > 4_400_000) throw new ApiClientError(413, "PDF IS TOO BIG — SEND A PHOTO OR SCREENSHOT INSTEAD.");
+          const dataUrl = isPdf
+            ? await new Promise<string>((ok, bad) => {
+                const fr = new FileReader();
+                fr.onload = () => ok(String(fr.result).replace(/^data:[^;]*;/, "data:application/pdf;"));
+                fr.onerror = () => bad(fr.error);
+                fr.readAsDataURL(f);
+              })
+            : await shrink(f, 1600, 0.82);
+          files.push({ dataUrl, fileName: f.name });
+        }
+        await apiFetch("/bank-receipts", { method: "POST", body: { orderId: order.id, files } });
         setHasReceipt(true);
-        setReceipt(null);
+        setHasCount(files.length);
+        setReceipts([]);
       }
       await onConfirm(selected, payment, selected === "CANCELLED" ? reason.trim() : undefined, payment === "BANK" ? bankPaymentConfirmed : undefined);
     } catch (err) {
@@ -2223,23 +2235,64 @@ function StatusModal({
                 ref={receiptRef}
                 type="file"
                 accept="image/*,application/pdf,.pdf"
+                multiple
                 className="hidden"
                 onChange={(e) => {
-                  setReceipt(e.target.files?.[0] ?? null);
+                  const picked = Array.from(e.target.files ?? []);
+                  // Adding while one is already picked = 2nd receipt (split payment). Max 2.
+                  setReceipts((cur) => [...(addingSecond.current ? cur : []), ...picked].slice(0, 2));
+                  addingSecond.current = false;
                   setError(null);
                   e.target.value = "";
                 }}
               />
               <button
                 type="button"
-                onClick={() => receiptRef.current?.click()}
+                onClick={() => {
+                  addingSecond.current = false;
+                  receiptRef.current?.click();
+                }}
                 className={`flex w-full items-center justify-center gap-2 rounded border px-3 py-2.5 font-mono text-xs font-bold uppercase tracking-wide ${
                   receipt || hasReceipt ? "border-delivered bg-delivered-bg text-delivered" : "border-pending bg-pending-bg text-pending"
                 }`}
               >
                 <Icon name={receipt || hasReceipt ? "checkCircle" : "camera"} size={16} />
-                {receipt ? `RECEIPT: ${receipt.name.slice(0, 22)}` : hasReceipt ? "RECEIPT ADDED · TAP TO CHANGE" : "ADD BANK RECEIPT (PHOTO / PDF)"}
+                {receipts.length === 2
+                  ? "2 RECEIPTS ADDED · TAP TO CHANGE"
+                  : receipt
+                    ? `RECEIPT: ${receipt.name.slice(0, 22)}`
+                    : hasReceipt
+                      ? `${hasCount > 1 ? `${hasCount} RECEIPTS` : "RECEIPT"} ADDED · TAP TO CHANGE`
+                      : "ADD BANK RECEIPT (PHOTO / PDF)"}
               </button>
+              {receipts.length === 2 && (
+                <div className="mt-1.5 space-y-1">
+                  {receipts.map((f, i) => (
+                    <div key={i} className="flex items-center justify-between rounded border border-line px-2 py-1 font-mono text-[10px] uppercase text-ink">
+                      <span className="truncate">{i + 1}. {f.name.slice(0, 26)}</span>
+                      <button type="button" onClick={() => setReceipts((cur) => cur.filter((_, k) => k !== i))} className="ml-2 font-bold text-cancelled">
+                        REMOVE
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              )}
+              {receipts.length === 1 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    addingSecond.current = true;
+                    receiptRef.current?.click();
+                  }}
+                  className="mt-1.5 flex w-full items-center justify-center gap-2 rounded border border-dashed border-navy px-3 py-2 font-mono text-[10px] font-bold uppercase tracking-wide text-navy"
+                >
+                  <Icon name="plus" size={14} />
+                  ADD 2ND RECEIPT (SPLIT PAYMENT)
+                </button>
+              )}
+              {receipts.length === 2 && (
+                <p className="mt-1 font-mono text-[10px] uppercase text-ink-soft">BOTH AMOUNTS TOGETHER MUST TALLY AED {fmtNumber(order.total)}</p>
+              )}
             </div>
           )}
         </div>

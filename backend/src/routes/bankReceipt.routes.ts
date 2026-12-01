@@ -230,7 +230,18 @@ async function reuseAndAmountFlags(r: { id: string; orderId: string; cnNo: numbe
     const byRef = group.find((g) => ref.length >= 5 && norm(g.readRef) === ref);
     if (byRef) why.push(`SAME REFERENCE ALREADY USED FOR CN ${byRef.cnNo}`);
   }
-  if (r.readAmount != null && r.readAmount > 0) {
+  // Split payment: the customer paid one CN with 2 transfers → the receipts together must tally the CN.
+  const parts = await prisma.bankReceipt.findMany({ where: { orderId: r.orderId }, select: { id: true, readAmount: true, readDone: true } });
+  if (parts.length > 1) {
+    if (parts.every((p) => p.readDone)) {
+      const amts = parts.map((p) => (p.readAmount != null && p.readAmount > 0 ? p.readAmount : null));
+      if (amts.some((a) => a == null)) why.push(`${parts.length} RECEIPTS — AMOUNT NOT READ ON ONE`);
+      else {
+        const sum = Math.round((amts as number[]).reduce((a, b) => a + b, 0) * 100) / 100;
+        if (Math.abs(sum - r.amount) >= 0.5) why.push(`RECEIPT AED ${(amts as number[]).join(" + ")} = ${sum} BUT CN AED ${r.amount}`);
+      }
+    }
+  } else if (r.readAmount != null && r.readAmount > 0) {
     if (group.length && sameCustomer) {
       const total = r.amount + group.reduce((s, g) => s + g.amount, 0);
       if (Math.abs(r.readAmount - total) >= 0.5) {
@@ -244,7 +255,7 @@ async function reuseAndAmountFlags(r: { id: string; orderId: string; cnNo: numbe
   return { why, group };
 }
 
-const REUSE_OR_AMOUNT = /^(SAME FILE|SAME REFERENCE|RECEIPT AED )/;
+const REUSE_OR_AMOUNT = /^(SAME FILE|SAME REFERENCE|RECEIPT AED |\d RECEIPTS — )/;
 
 /** Re-work only the reuse/amount part of an existing flag (keeps PDF checks and the visual check's reasons). */
 async function recheckReuse(id: string) {
@@ -280,6 +291,16 @@ async function checkSuspect(id: string, risk: "low" | "medium" | "high" | null, 
   if (suspect && !r.suspectOk) emitGlobal("bankreceipt:suspect", { cnNo: r.cnNo });
   // The earlier CNs sharing this receipt: their "reused" / amount flags depend on this one too.
   for (const g of reuse.group) await recheckReuse(g.id).catch(() => undefined);
+  // The other receipt of a split payment: its "adds up" check depends on this one too.
+  const sibs = await prisma.bankReceipt.findMany({ where: { orderId: r.orderId, id: { not: r.id } }, select: { id: true } });
+  for (const s of sibs) await recheckReuse(s.id).catch(() => undefined);
+}
+
+/** CN is bank-confirmed only when EVERY receipt of it (split payment = 2) is RECEIVED. */
+async function syncOrderConfirmed(orderId: string) {
+  const parts = await prisma.bankReceipt.findMany({ where: { orderId }, select: { status: true } });
+  const all = parts.length > 0 && parts.every((p) => p.status === "RECEIVED");
+  await prisma.order.updateMany({ where: { id: orderId, payment: "BANK" }, data: { bankPaymentConfirmed: all } });
 }
 
 // ---------- Statement reading + matching ----------
@@ -360,11 +381,14 @@ async function matchAll() {
     const sharedHit = receivedShared.find((x) => x.orderId !== r.orderId && ((r.hash && x.hash === r.hash) || (norm(r.readRef).length >= 5 && norm(x.readRef) === norm(r.readRef))));
     if (sharedHit && (await receiptGroup(r)).sameCustomer) {
       await prisma.bankReceipt.update({ where: { id: r.id }, data: { status: "RECEIVED", checkedAt: new Date(), matchLine: sharedHit.matchLine } });
-      await prisma.order.updateMany({ where: { id: r.orderId, payment: "BANK" }, data: { bankPaymentConfirmed: true } });
+      await syncOrderConfirmed(r.orderId);
       await clearFlagIfPaid(r.id);
       received++;
       continue;
     }
+    // Split payment (2 receipts): each part is matched by its own amount; unread part can't be matched.
+    const isSplit = (await prisma.bankReceipt.count({ where: { orderId: r.orderId } })) > 1;
+    if (isSplit && !(r.readAmount != null && r.readAmount > 0)) continue;
     const want = r.readAmount != null && r.readAmount > 0 ? r.readAmount : r.amount;
     const day = r.readDate ?? dubaiDateStr(r.createdAt);
     const t = new Date(day).getTime();
@@ -389,7 +413,7 @@ async function matchAll() {
         where: { id: r.id },
         data: { status: "RECEIVED", checkedAt: new Date(), matchLine: `${hit.key} | ${hit.date ?? ""} · AED ${hit.amount} · ${hit.description}`.slice(0, 400) },
       });
-      await prisma.order.updateMany({ where: { id: r.orderId, payment: "BANK" }, data: { bankPaymentConfirmed: true } });
+      await syncOrderConfirmed(r.orderId);
       await clearFlagIfPaid(r.id);
       receivedShared.push({ id: r.id, orderId: r.orderId, hash: r.hash, readRef: r.readRef, matchLine: `${hit.key} | ${hit.date ?? ""} · AED ${hit.amount} · ${hit.description}`.slice(0, 400) });
       received++;
@@ -474,28 +498,46 @@ router.post(
   "/",
   requireRole("DRIVER", "SUPER_ADMIN", "MANAGER"),
   asyncHandler(async (req, res) => {
-    const { orderId, dataUrl, fileName } = z.object({ orderId: z.string().min(1), dataUrl: z.string().min(20), fileName: z.string().max(200).optional() }).parse(req.body);
+    // One receipt, or 2 when the customer paid the CN in two transfers (split amount — both must tally the CN).
+    const fileSchema = z.object({ dataUrl: z.string().min(20), fileName: z.string().max(200).optional() });
+    const body = z
+      .object({ orderId: z.string().min(1), dataUrl: z.string().min(20).optional(), fileName: z.string().max(200).optional(), files: z.array(fileSchema).min(1).max(2).optional() })
+      .refine((b) => b.files || b.dataUrl, "Send the receipt")
+      .parse(req.body);
+    const orderId = body.orderId;
+    const files = body.files ?? [{ dataUrl: body.dataUrl!, fileName: body.fileName }];
     const order = await prisma.order.findUnique({ where: { id: orderId }, include: { employee: { select: { id: true, name: true } } } });
     if (!order) throw new ApiError(404, "CN not found");
     if (req.user!.role === "DRIVER" && order.employeeId !== req.user!.sub) throw new ApiError(403, "This CN is not yours");
-    const { mime, buf } = parseDataUrl(dataUrl, 4_500_000);
-    // A new receipt replaces the earlier one for the same CN.
-    await prisma.bankReceipt.deleteMany({ where: { orderId, status: { not: "RECEIVED" } } });
-    const r = await prisma.bankReceipt.create({
-      data: {
-        orderId,
-        cnNo: order.cnNo,
-        employeeId: order.employeeId,
-        employeeName: order.employee.name,
-        amount: order.total,
-        mime,
-        data: buf,
-        hash: createHash("sha256").update(buf).digest("hex"),
-      },
-      select: { id: true },
-    });
-    void readReceipt(r.id, fileName).then(() => matchAll()).catch(() => undefined);
-    res.json({ ok: true, id: r.id });
+    const parsed = files.map((f) => ({ ...parseDataUrl(f.dataUrl, 4_500_000), fileName: f.fileName }));
+    const hashes = parsed.map((f) => createHash("sha256").update(f.buf).digest("hex"));
+    if (hashes.length === 2 && hashes[0] === hashes[1]) throw new ApiError(400, "BOTH RECEIPTS ARE THE SAME FILE — ADD THE SECOND RECEIPT");
+    if (await prisma.bankReceipt.count({ where: { orderId, status: "RECEIVED" } })) throw new ApiError(400, "THIS CN'S BANK PAYMENT IS ALREADY CONFIRMED");
+    // New receipts replace the earlier ones for the same CN.
+    await prisma.bankReceipt.deleteMany({ where: { orderId } });
+    const ids: string[] = [];
+    for (let i = 0; i < parsed.length; i++) {
+      const r = await prisma.bankReceipt.create({
+        data: {
+          orderId,
+          cnNo: order.cnNo,
+          employeeId: order.employeeId,
+          employeeName: order.employee.name,
+          amount: order.total,
+          mime: parsed[i].mime,
+          data: parsed[i].buf,
+          hash: hashes[i],
+        },
+        select: { id: true },
+      });
+      ids.push(r.id);
+    }
+    await prisma.order.updateMany({ where: { id: orderId, payment: "BANK" }, data: { bankPaymentConfirmed: false } });
+    void (async () => {
+      for (let i = 0; i < ids.length; i++) await readReceipt(ids[i], parsed[i].fileName);
+      await matchAll();
+    })().catch(() => undefined);
+    res.json({ ok: true, ids });
   })
 );
 
@@ -503,8 +545,8 @@ router.post(
 router.get(
   "/has/:orderId",
   asyncHandler(async (req, res) => {
-    const r = await prisma.bankReceipt.findFirst({ where: { orderId: req.params.orderId }, orderBy: { createdAt: "desc" }, select: { id: true, status: true } });
-    res.json({ has: !!r, status: r?.status ?? null });
+    const list = await prisma.bankReceipt.findMany({ where: { orderId: req.params.orderId }, orderBy: { createdAt: "desc" }, select: { id: true, status: true } });
+    res.json({ has: list.length > 0, count: list.length, status: list[0]?.status ?? null });
   })
 );
 
@@ -545,6 +587,9 @@ router.get(
       select: { id: true, vendor: { select: { name: true } }, booking: { select: { customerName: true } }, status: true, payment: true },
     });
     const byId = new Map(orders.map((o) => [o.id, o]));
+    // Split payments: receipts sharing one CN, in the order they were added.
+    const partsOf = new Map<string, { id: string; readAmount: number | null }[]>();
+    for (const r of [...receipts].reverse()) partsOf.set(r.orderId, [...(partsOf.get(r.orderId) ?? []), { id: r.id, readAmount: r.readAmount }]);
 
     // BANK deliveries in the last 7 days with no receipt at all.
     const bankDone = await prisma.order.findMany({
@@ -563,6 +608,11 @@ router.get(
         const o = byId.get(r.orderId);
         return {
           ...r,
+          parts: partsOf.get(r.orderId)?.length ?? 1,
+          partNo: (partsOf.get(r.orderId)?.findIndex((p) => p.id === r.id) ?? 0) + 1,
+          partsTotal: (partsOf.get(r.orderId) ?? []).every((p) => p.readAmount != null)
+            ? Math.round((partsOf.get(r.orderId) ?? []).reduce((a, p) => a + (p.readAmount ?? 0), 0) * 100) / 100
+            : null,
           matchLine: r.matchLine ? r.matchLine.split(" | ").slice(1).join(" | ") : null,
           createdAt: r.createdAt.toISOString(),
           checkedAt: r.checkedAt?.toISOString() ?? null,
@@ -692,7 +742,7 @@ router.post(
   asyncHandler(async (req, res) => {
     const { status } = z.object({ status: z.enum(["RECEIVED", "NOT_RECEIVED", "WAITING"]) }).parse(req.body);
     const r = await prisma.bankReceipt.update({ where: { id: req.params.id }, data: { status, checkedAt: new Date(), matchLine: status === "RECEIVED" ? "manual | MARKED BY ADMIN" : null } });
-    await prisma.order.updateMany({ where: { id: r.orderId, payment: "BANK" }, data: { bankPaymentConfirmed: status === "RECEIVED" } });
+    await syncOrderConfirmed(r.orderId);
     if (status === "RECEIVED") await clearFlagIfPaid(r.id);
     res.json({ ok: true });
   })
