@@ -341,7 +341,7 @@ function Home() {
                 <Tile key={t.label} label={t.label} value={t.value} color={t.color} delay={0.14 + i * 0.06} />
               ))}
             </div>
-            <StatusChart pending={s!.pending} delivered={s!.delivered} cancelled={s!.cancelled} />
+            <StatusChart pending={day === dubaiToday() ? (s!.outNow ?? s!.pending) : s!.pending} delivered={s!.delivered} cancelled={s!.cancelled} />
             {week && <WeekBoxes days={week} selected={day} onPick={pickDay} />}
           </div>
 
