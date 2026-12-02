@@ -302,9 +302,18 @@ router.get(
     const notCancelled = orders.filter((o) => o.status !== "CANCELLED");
     // Live: every parcel still on the way right now, whatever day it was entered.
     const outNow = await prisma.order.count({ where: { vendorId, status: { in: ["PENDING", "TRANSFER"] } } });
+    // Orders page (today): also list parcels from earlier days that are still on the way.
+    const older =
+      req.query.open === "1"
+        ? await prisma.order.findMany({
+            where: { vendorId, date: { lt: day }, status: { in: ["PENDING", "TRANSFER"] } },
+            include: { booking: { select: PORTAL_BOOKING_SELECT } },
+            orderBy: [{ date: "desc" }, { slNo: "asc" }],
+          })
+        : [];
     res.json({
       date: formatDate(day),
-      orders,
+      orders: [...orders, ...older],
       waiting,
       summary: {
         total: orders.length,

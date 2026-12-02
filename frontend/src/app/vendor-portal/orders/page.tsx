@@ -10,15 +10,15 @@ import { useLiveRefresh } from "@/lib/useLiveRefresh";
 import { DailyData, DateSwitch, VendorOrderCard, dayItems, dubaiToday } from "@/components/VendorCards";
 import { useVendorFilters } from "@/components/VendorFilters";
 
-/** Orders of one Daily Entry day (today by default) — date, search, status and emirate filters. */
+/** Orders of one Daily Entry day (today by default; today also lists earlier parcels still on the way) — date, search, status and emirate filters. */
 function Orders() {
   const { vendor } = useVendorAuth();
   const [date, setDate] = useState(dubaiToday());
-  const [data, setData] = useState<DailyData | null>(() => peek<DailyData>(`daily:${dubaiToday()}`));
+  const [data, setData] = useState<DailyData | null>(() => peek<DailyData>(`orders:${dubaiToday()}`));
   const [openKey, setOpenKey] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    setData(keep(`daily:${date}`, await apiFetch<DailyData>("/vendor-portal/daily", { query: { date } })));
+    setData(keep(`orders:${date}`, await apiFetch<DailyData>("/vendor-portal/daily", { query: { date, ...(date === dubaiToday() ? { open: "1" } : {}) } })));
   }, [date]);
   useLiveRefresh(load);
   useEffect(() => {
