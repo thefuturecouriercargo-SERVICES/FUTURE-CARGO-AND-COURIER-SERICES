@@ -27,7 +27,7 @@ const createSchema = z.object({
 // Admin creates a manual expense entry.
 router.post(
   "/",
-  requireRole("SUPER_ADMIN"),
+  requireRole("SUPER_ADMIN", "MANAGER"),
   asyncHandler(async (req, res) => {
     const data = createSchema.parse(req.body);
     const { start } = dayRange(data.date);
@@ -56,7 +56,7 @@ const entry = await prisma.expenseEntry.create({
 // List expenses with optional filters.
 router.get(
   "/",
-  requireRole("SUPER_ADMIN"),
+  requireRole("SUPER_ADMIN", "MANAGER"),
   asyncHandler(async (req, res) => {
     const where: Record<string, unknown> = {};
 
@@ -86,7 +86,7 @@ router.get(
 // Delete an expense entry.
 router.delete(
   "/:id",
-  requireRole("SUPER_ADMIN"),
+  requireRole("SUPER_ADMIN", "MANAGER"),
   asyncHandler(async (req, res) => {
     const existing = await prisma.expenseEntry.findUnique({ where: { id: req.params.id } });
     if (!existing) throw new ApiError(404, "Expense entry not found");
@@ -114,7 +114,7 @@ const updateSchema = z.object({
 // Update an existing expense entry.
 router.put(
   "/:id",
-  requireRole("SUPER_ADMIN"),
+  requireRole("SUPER_ADMIN", "MANAGER"),
   asyncHandler(async (req, res) => {
     const existing = await prisma.expenseEntry.findUnique({ where: { id: req.params.id } });
     if (!existing) throw new ApiError(404, "Expense entry not found");

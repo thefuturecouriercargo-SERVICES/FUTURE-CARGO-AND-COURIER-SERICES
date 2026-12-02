@@ -167,7 +167,7 @@ export default function ExpensesPage() {
   const sources = Array.from(new Set(entries.map(sourceOf)));
 
  return (
-    <AuthGate allow={["SUPER_ADMIN"]}>
+    <AuthGate allow={["SUPER_ADMIN", "MANAGER"]}>
     <div>
       <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.2em] text-brass">Accounts</p>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-3">

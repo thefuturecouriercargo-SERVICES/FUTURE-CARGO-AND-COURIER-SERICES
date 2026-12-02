@@ -70,7 +70,7 @@ const NAV: NavItem[] = [
   { href: "/vendor-credit-trial", label: "Vendor Credit (New)", short: "V.Credit 2", roles: ["SUPER_ADMIN", "MANAGER"], group: "Finance" },
   { href: "/bank-ledger", label: "Bank Ledger", short: "Bank", roles: ["SUPER_ADMIN", "MANAGER"], group: "Finance" },
   { href: "/bank-receipts", label: "Bank Receipts", short: "Receipts", roles: ["SUPER_ADMIN", "MANAGER"], group: "Finance" },
-  { href: "/expenses", label: "Expenses", short: "Expenses", roles: ["SUPER_ADMIN"], group: "Finance" },
+  { href: "/expenses", label: "Expenses", short: "Expenses", roles: ["SUPER_ADMIN", "MANAGER"], group: "Finance" },
   { href: "/reports", label: "Reports", short: "Reports", roles: ["SUPER_ADMIN", "MANAGER"], group: "Overview" },
   { href: "/reports/pnl", label: "P&L Report", short: "P&L", roles: ["SUPER_ADMIN", "MANAGER"], group: "Overview" },
   { href: "/audit-log", label: "Audit Log", short: "Audit", roles: ["SUPER_ADMIN"], group: "System" },
