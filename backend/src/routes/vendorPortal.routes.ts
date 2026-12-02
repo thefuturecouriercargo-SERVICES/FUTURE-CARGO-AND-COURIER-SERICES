@@ -300,6 +300,8 @@ router.get(
 
     const delivered = orders.filter((o) => o.status === "DELIVERED");
     const notCancelled = orders.filter((o) => o.status !== "CANCELLED");
+    // Live: every parcel still on the way right now, whatever day it was entered.
+    const outNow = await prisma.order.count({ where: { vendorId, status: { in: ["PENDING", "TRANSFER"] } } });
     res.json({
       date: formatDate(day),
       orders,
@@ -309,6 +311,7 @@ router.get(
         delivered: delivered.length,
         pending: orders.filter((o) => o.status === "PENDING" || o.status === "TRANSFER").length,
         cancelled: orders.filter((o) => o.status === "CANCELLED").length,
+        outNow,
         awaitingPickup: waiting.filter((b) => b.status === "AWAITING_PICKUP").length,
         codTotal: notCancelled.reduce((s, o) => s + o.total, 0),
         deliveredAmount: delivered.reduce((s, o) => s + o.total, 0),

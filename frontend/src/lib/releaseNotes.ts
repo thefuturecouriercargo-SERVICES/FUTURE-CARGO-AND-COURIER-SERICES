@@ -6,13 +6,9 @@
  * items per list. Leave a list empty to show only "bugs cleared".
  */
 export const RELEASE_NOTES = {
-  driver: [
-    "BANK PAYMENT: ADD 2 RECEIPTS WHEN THE CUSTOMER PAID IN TWO PARTS",
-    "BOTH RECEIPT AMOUNTS TOGETHER MUST TALLY THE CN AMOUNT",
+  driver: [] as string[],
+  admin: [] as string[],
+  vendor: [
+    "TODAY: OUT FOR DELIVERY NOW SHOWS ALL YOUR PARCELS ON THE WAY, INCLUDING EARLIER DAYS' ENTRIES",
   ],
-  admin: [
-    "BANK RECEIPTS: SPLIT PAYMENTS (2 RECEIPTS ON ONE CN) SHOWN AS RECEIPT 1 OF 2 / 2 OF 2",
-    "BOTH AMOUNTS ADDED AND CHECKED AGAINST THE CN — CONFIRMED ONLY WHEN BOTH ARE ON THE STATEMENT",
-  ],
-  vendor: [] as string[],
 };

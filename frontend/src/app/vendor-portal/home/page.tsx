@@ -263,7 +263,8 @@ function Home() {
     ? [
         { label: "Consignments", value: s.total, color: "#F2F4F8" },
         { label: "Delivered", value: s.delivered, color: "#34D399" },
-        { label: "Out for delivery", value: s.pending, color: "#D9B55A" },
+        // Today: every parcel on the way now (also older entries); past days: that day's entries.
+        { label: "Out for delivery", value: day === dubaiToday() ? (s.outNow ?? s.pending) : s.pending, color: "#D9B55A" },
         { label: "Cancelled", value: s.cancelled, color: "#F2F4F8" },
         { label: "Awaiting pickup", value: s.awaitingPickup, color: "#F2F4F8" },
         { label: "Delivered (AED)", value: s.deliveredAmount, color: "#34D399" },

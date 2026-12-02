@@ -53,6 +53,7 @@ export interface DailyData {
     total: number;
     delivered: number;
     pending: number;
+    outNow?: number;
     cancelled: number;
     awaitingPickup: number;
     codTotal: number;
