@@ -2,6 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import AuthGate from "@/components/AuthGate";
+import { useAuth } from "@/context/AuthContext";
 import { apiFetch, ApiClientError, expenseReportUrl } from "@/lib/api";
 import { revealEditForm } from "@/lib/editForm";
 import { addDays } from "@/lib/format";
@@ -36,6 +37,9 @@ function dubaiToday(): string {
 
 const emptyForm = { date: dubaiToday(), category: CATEGORIES[0], amount: "", remarks: "", employeeId: "" };
 export default function ExpensesPage() {
+  // Manager: read only — add / edit / remove are for admin only.
+  const { user } = useAuth();
+  const isAdmin = user?.role === "SUPER_ADMIN";
  const [entries, setEntries] = useState<ExpenseEntry[]>([]);
   const [employees, setEmployees] = useState<Employee[]>([]);
   const [form, setForm] = useState(emptyForm);
@@ -63,8 +67,9 @@ export default function ExpensesPage() {
   }, [date, useRange, fromDate, toDate, categoryFilter]);
 
   useEffect(() => {
-    apiFetch<Employee[]>("/employees", { query: { isAgent: "false" } }).then(setEmployees);
-  }, []);
+    if (!isAdmin) return;
+    apiFetch<Employee[]>("/employees", { query: { isAgent: "false" } }).then(setEmployees).catch(() => undefined);
+  }, [isAdmin]);
 
   useEffect(() => {
     load();
@@ -234,6 +239,7 @@ export default function ExpensesPage() {
         </select>
       </div>
 
+      {isAdmin && (
       <div id="expense-form" className="mb-6 border border-line bg-white p-5">
         <h2 className="mb-4 font-display text-[18px] font-semibold text-navy">{editingId ? "Edit Expense" : "Add Expense"}</h2>
         <form onSubmit={onSubmit} className="flex flex-wrap items-end gap-3">
@@ -277,6 +283,7 @@ export default function ExpensesPage() {
           {error && <span className="text-xs text-cancelled">{error}</span>}
         </form>
       </div>
+      )}
 
       <div className="border border-line bg-white p-5">
         <h2 className="mb-3 border-b border-line pb-2.5 font-display text-[18px] font-semibold text-navy">
@@ -332,13 +339,13 @@ export default function ExpensesPage() {
               <th>Source</th>
               <th>Driver</th>
               <th>Remarks</th>
-              <th className="text-right">Actions</th>
+              {isAdmin && <th className="text-right">Actions</th>}
             </tr>
           </thead>
           <tbody>
             {shown.length === 0 && (
               <tr>
-                <td colSpan={7} className="py-6 text-center text-sm text-ink-soft">No entries match these filters</td>
+                <td colSpan={isAdmin ? 7 : 6} className="py-6 text-center text-sm text-ink-soft">No entries match these filters</td>
               </tr>
             )}
             {shown.map((e) => (
@@ -356,15 +363,17 @@ export default function ExpensesPage() {
                 </td>
                 <td>{e.employee?.name ?? "-"}</td>
                 <td>{e.remarks ?? "-"}</td>
-                <td className="whitespace-nowrap text-right">
-                  <RowActions
-                    label={`Actions for ${e.category} expense`}
-                    actions={[
-                      { label: "Edit", onClick: () => startEdit(e) },
-                      { label: "Remove", onClick: () => removeEntry(e), danger: true },
-                    ]}
-                  />
-                </td>
+                {isAdmin && (
+                  <td className="whitespace-nowrap text-right">
+                    <RowActions
+                      label={`Actions for ${e.category} expense`}
+                      actions={[
+                        { label: "Edit", onClick: () => startEdit(e) },
+                        { label: "Remove", onClick: () => removeEntry(e), danger: true },
+                      ]}
+                    />
+                  </td>
+                )}
               </tr>
             ))}
           </tbody>

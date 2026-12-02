@@ -8,7 +8,7 @@
 export const RELEASE_NOTES = {
   driver: [] as string[],
   admin: [
-    "MANAGER PORTAL: EXPENSES PAGE NOW OPEN FOR MANAGER (VIEW, ADD, EDIT)",
+    "MANAGER PORTAL: EXPENSES PAGE (READ ONLY) — ADD, EDIT AND REMOVE FOR ADMIN ONLY",
   ],
   vendor: [] as string[],
 };
