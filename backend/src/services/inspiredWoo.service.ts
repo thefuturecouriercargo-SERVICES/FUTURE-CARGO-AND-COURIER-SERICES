@@ -484,7 +484,31 @@ type SyncResult = {
   rejected?: number;
   flagged?: number;
   errors: string[];
+  /** Today's orders on the website (Dubai day), every status — to compare with what was imported. */
+  today?: { count: number; total: number; byStatus: Record<string, { count: number; total: number }> };
 };
+const lastTodayKey = new Map<string, string>();
+
+/** Every order placed today (Dubai time) on the website, counted by status. */
+async function websiteToday(conn: string): Promise<NonNullable<SyncResult["today"]>> {
+  const dubaiMidnight = new Date(new Date(Date.now() + 4 * 3600 * 1000).toISOString().slice(0, 10) + "T00:00:00+04:00");
+  const byStatus: Record<string, { count: number; total: number }> = {};
+  let count = 0;
+  let total = 0;
+  for (let page = 1; page <= 10; page++) {
+    const batch = await wooGet<WooOrder[]>(conn, "orders", { status: "any", after: dubaiMidnight.toISOString(), per_page: "100", page: String(page) });
+    for (const o of batch) {
+      const t = Number(o.total) || 0;
+      byStatus[o.status] ??= { count: 0, total: 0 };
+      byStatus[o.status].count++;
+      byStatus[o.status].total += t;
+      count++;
+      total += t;
+    }
+    if (batch.length < 100) break;
+  }
+  return { count, total: Math.round(total), byStatus };
+}
 const lastSyncs = new Map<string, SyncResult>();
 export const lastWooSync = (conn: string) => lastSyncs.get(conn) ?? null;
 
@@ -557,7 +581,21 @@ export async function syncWooOrders(conn: string, triggeredBy: string | null = n
     errors.push(`re-check: ${err instanceof Error ? err.message : String(err)}`);
   }
 
-  const lastSync: SyncResult = { at: new Date(), imported, skipped, linked, ...refresh, errors };
+  let today: SyncResult["today"];
+  try {
+    today = await websiteToday(conn);
+    const key = JSON.stringify(today);
+    if (lastTodayKey.get(conn) !== key) {
+      lastTodayKey.set(conn, key);
+      const parts = Object.entries(today.byStatus).map(([st, v]) => `${st} ${v.count} (AED ${Math.round(v.total)})`).join(", ");
+      // eslint-disable-next-line no-console
+      console.log(`[${conn.toLowerCase()}] website today: ${today.count} orders, AED ${today.total} — ${parts}`);
+    }
+  } catch (err) {
+    errors.push(`today count: ${err instanceof Error ? err.message : String(err)}`);
+  }
+
+  const lastSync: SyncResult = { at: new Date(), imported, skipped, linked, ...refresh, errors, today };
   lastSyncs.set(conn, lastSync);
   if (refresh.updated || refresh.rejected || refresh.flagged) {
     await writeAuditLog({ userId: triggeredBy, action: `${conn}_RECHECK`, entity: "Booking", meta: refresh });
