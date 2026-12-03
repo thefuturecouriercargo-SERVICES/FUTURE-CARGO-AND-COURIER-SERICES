@@ -21,11 +21,14 @@ import EmptyState from "@/components/ui/EmptyState";
 import RowActions from "@/components/ui/RowActions";
 import { useLiveRefresh } from "@/lib/useLiveRefresh";
 import Icon from "@/components/Icon";
-type Filter = "AWAITING_PICKUP" | "ACCEPTED" | "REJECTED" | "";
+type Filter = "AWAITING_PICKUP" | "ACCEPTED" | "LIVE" | "REJECTED" | "";
+/** "LIVE" = awaiting + picked up (accepted): everything except rejected. */
+const matchesFilter = (status: string, f: Filter) => !f || (f === "LIVE" ? status !== "REJECTED" : status === f);
 
 const FILTERS: { value: Filter; label: string }[] = [
   { value: "AWAITING_PICKUP", label: "Awaiting" },
   { value: "ACCEPTED", label: "Accepted" },
+  { value: "LIVE", label: "Awaiting + Picked" },
   { value: "REJECTED", label: "Rejected" },
   { value: "", label: "All" },
 ];
@@ -177,10 +180,12 @@ export default function AwaitingPickupPage() {
 
   // Day list for the chosen status (all vendors, both sources) — drives the totals.
   const statusList = useMemo(
-    () => bookings.filter((b) => !filter || b.status === filter).sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1)),
+    () => bookings.filter((b) => matchesFilter(b.status, filter)).sort((a, b) => (a.createdAt < b.createdAt ? -1 : 1)),
     [bookings, filter]
   );
-  const statusCount = (f: Filter) => bookings.filter((b) => (!f || b.status === f) && (!vendorFilter || b.vendorId === vendorFilter)).length;
+  const statusRows = (f: Filter) => bookings.filter((b) => matchesFilter(b.status, f) && (!vendorFilter || b.vendorId === vendorFilter));
+  const statusCount = (f: Filter) => statusRows(f).length;
+  const statusAmount = (f: Filter) => statusRows(f).reduce((s, b) => s + (b.codAmount || 0), 0);
 
   const vendorList = useMemo(() => statusList.filter((b) => !vendorFilter || b.vendorId === vendorFilter), [statusList, vendorFilter]);
 
@@ -637,6 +642,7 @@ export default function AwaitingPickupPage() {
                     className={`h-9 rounded-lg px-3.5 text-[13px] ${filter === f.value ? segOn : segOff}`}
                   >
                     {f.label} {statusCount(f.value)}
+                    {f.value === "LIVE" && <span className="ml-1 opacity-80">· AED {statusAmount(f.value).toLocaleString("en-US")}</span>}
                   </button>
                 ))}
               </div>
