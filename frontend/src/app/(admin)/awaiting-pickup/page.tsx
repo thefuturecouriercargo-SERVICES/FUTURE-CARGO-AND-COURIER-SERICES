@@ -32,6 +32,8 @@ const FILTERS: { value: Filter; label: string }[] = [
 
 type Source = "" | "WEBSITE" | "MANUAL";
 const isWebsite = (b: Booking) => b.createdBy === "WEBSITE";
+/** Website orders marked "completed" were printed by the vendor on their own website (same as the vendor portal). */
+const printedOnWebsite = (b: Booking) => !b.labelPrintedAt && isWebsite(b) && b.webStatus === "completed";
 function addDays(d: string, n: number) {
   const x = new Date(`${d}T00:00:00Z`);
   x.setUTCDate(x.getUTCDate() + n);
@@ -401,7 +403,7 @@ export default function AwaitingPickupPage() {
   }, [fixed]);
 
   const allShownSelected = shown.length > 0 && shown.every((b) => selected.has(b.id));
-  const unprinted = shown.filter((b) => !b.labelPrintedAt);
+  const unprinted = shown.filter((b) => !b.labelPrintedAt && !printedOnWebsite(b));
 
   const box = "rounded-2xl border border-line bg-white";
   const inner = "rounded-[10px] border border-line bg-paper-2/40";
@@ -774,7 +776,16 @@ export default function AwaitingPickupPage() {
                             />
                           </span>
                           <span className="grid place-items-center">
-                            {b.labelPrintedAt ? (
+                            {printedOnWebsite(b) ? (
+                              <span role="img" aria-label="Label printed on website" title="Label printed by the vendor on their website" className="grid place-items-center gap-0.5">
+                                <span className="grid h-[26px] w-[26px] place-items-center rounded-full bg-delivered-bg text-delivered">
+                                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" aria-hidden="true">
+                                    <path d="M5 12.5l4 4L19 7" />
+                                  </svg>
+                                </span>
+                                <span className="font-mono text-[8px] font-bold uppercase leading-none text-delivered">WEBSITE</span>
+                              </span>
+                            ) : b.labelPrintedAt ? (
                               <span
                                 role="img"
                                 aria-label="Label printed"
