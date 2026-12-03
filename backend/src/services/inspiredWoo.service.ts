@@ -495,19 +495,22 @@ export async function syncWooOrders(conn: string, triggeredBy: string | null = n
   if (!vendor) throw new Error(`No vendor named "${cfg.vendorName}" in the Vendors list`);
 
   const after = new Date(Date.now() - cfg.days * 24 * 60 * 60 * 1000).toISOString();
+  // Newest first, 100 a page, up to 2,000 orders — a busy shop (150+ a day) used to pass the
+  // old 250-order cap (oldest first), so the newest orders were never fetched.
   const orders: WooOrder[] = [];
-  for (let page = 1; page <= 5; page++) {
+  for (let page = 1; page <= 20; page++) {
     const batch = await wooGet<WooOrder[]>(conn, "orders", {
       status: cfg.statuses.join(","),
       after,
-      per_page: "50",
+      per_page: "100",
       page: String(page),
       orderby: "date",
-      order: "asc",
+      order: "desc",
     });
     orders.push(...batch);
-    if (batch.length < 50) break;
+    if (batch.length < 100) break;
   }
+  orders.reverse(); // import oldest first, so CNs follow the order they were placed
 
   let imported = 0;
   let skipped = 0;
