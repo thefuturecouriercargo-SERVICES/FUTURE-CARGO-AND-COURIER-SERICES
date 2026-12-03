@@ -580,11 +580,8 @@ async function ownAwaitingBooking(vendorId: string, id: string) {
 router.put(
   "/bookings/:id",
   asyncHandler(async (req, res) => {
+    // Editable until Future Courier picks it up. A printed label must be printed again after a change.
     const existing = await ownAwaitingBooking(req.vendor!.sub, req.params.id);
-    // Edit only before printing — a printed label may already be on the parcel.
-    if (existing.labelPrintedAt) {
-      throw new ApiError(400, `Label for CN ${existing.cnNo} is already printed — ask Future Courier to change it`);
-    }
     const input = bookingInputSchema.parse(req.body);
     await assertRefFree(existing.vendorId, input.vendorRef || undefined, existing.id);
     const booking = await prisma.booking.update({
@@ -598,6 +595,7 @@ router.put(
         items: input.items || null,
         codAmount: input.codAmount,
         notes: input.notes || null,
+        labelPrintedAt: null,
       },
       include: BOOKING_INCLUDE,
     });
@@ -609,12 +607,14 @@ router.put(
 router.delete(
   "/bookings/:id",
   asyncHandler(async (req, res) => {
+    // Deletable until Future Courier picks it up (printed or not).
     const existing = await ownAwaitingBooking(req.vendor!.sub, req.params.id);
-    // A printed label may already be on a parcel — deleting would leave a CN that exists nowhere.
-    if (existing.labelPrintedAt) {
-      throw new ApiError(400, `Label for CN ${existing.cnNo} is already printed — ask Future Courier to cancel it`);
+    if (existing.createdBy === "WEBSITE") {
+      // Keep a record so the website sync doesn't bring the same order back.
+      await prisma.booking.update({ where: { id: existing.id }, data: { status: "REJECTED", rejectReason: "Deleted by vendor" } });
+    } else {
+      await prisma.booking.delete({ where: { id: existing.id } });
     }
-    await prisma.booking.delete({ where: { id: existing.id } });
     await writeAuditLog({ action: "BOOKING_DELETE", entity: "Booking", entityId: existing.id, meta: { cnNo: existing.cnNo, by: "VENDOR" } });
     emitGlobal("booking:changed", { type: "deleted", id: existing.id });
     res.json({ deleted: true });

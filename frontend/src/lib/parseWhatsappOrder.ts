@@ -97,6 +97,29 @@ function detectEmirate(text: string): string | undefined {
   return undefined;
 }
 
+/** "Dubail", "Sharja", "Abudabi" — an emirate word with a typo (1–2 letters off). */
+const EMIRATE_NAMES: [string, string][] = [
+  ["dubai", "DUBAI"], ["sharjah", "SHARJAH"], ["ajman", "AJMAN"], ["abudhabi", "ABUDHABI"], ["rasalkhaimah", "RAS AL KHAIMAH"],
+  ["fujairah", "FUJAIRAH"], ["ummalquwain", "UMM AL QUWAIN"], ["alain", "AL AIN"],
+];
+function editDistance(a: string, b: string): number {
+  const d = Array.from({ length: a.length + 1 }, (_, i) => [i, ...Array(b.length).fill(0)]);
+  for (let j = 1; j <= b.length; j++) d[0][j] = j;
+  for (let i = 1; i <= a.length; i++)
+    for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+  return d[a.length][b.length];
+}
+function fuzzyEmirate(text: string): string | undefined {
+  const t = text.toLowerCase().replace(/[^a-z]/g, "");
+  if (t.length < 4) return undefined;
+  let best: [number, string] | undefined;
+  for (const [k, code] of EMIRATE_NAMES) {
+    const dist = editDistance(t, k);
+    if (dist <= (k.length <= 5 ? 1 : 2) && (!best || dist < best[0])) best = [dist, code];
+  }
+  return best?.[1];
+}
+
 /** Emirate for the whole order: emirate words first, then a known area name. */
 function emirateForOrder(text: string): string | undefined {
   return detectEmirate(text) ?? emirateOfArea(text);
@@ -242,9 +265,37 @@ function tidy(line: string): string {
     .trim();
 }
 
+/** A form field's label at the start of a line ("Name:", "Contact Number -", "Emirate", "Address,"). */
+const FIELD_LABEL =
+  /^(?:customer\s*)?(?:full\s*)?(?:name|(?:phone|mobile|mob|contact|whats\s*app|whatsapp)(?:\s*(?:number|num|no\.?))?|tel|emirates?|city|state|address|addr|location|area|landmark|building)\b\s*(?:[:：=\-–,]|$)/i;
+
+/**
+ * "Name" alone on a line and "Sabeera" on the next → "Name: Sabeera". Only joins when the label line
+ * has nothing after it and the next line isn't another label.
+ */
+function joinLabelLines(lines: string[]): string[] {
+  const out: string[] = [];
+  for (let i = 0; i < lines.length; i++) {
+    const t = tidy(lines[i]).replace(/[:：=\-–,]\s*$/, "").trim();
+    if (t && FIELD_LABEL.test(t) && t.split(/\s+/).length <= 3 && FIELD_LABEL.test(t + ":") && !/[:：]\s*\S/.test(tidy(lines[i]))) {
+      let j = i + 1;
+      while (j < lines.length && !tidy(lines[j])) j++;
+      const next = j < lines.length ? tidy(lines[j]) : "";
+      if (next && !FIELD_LABEL.test(next)) {
+        out.push(`${t}: ${next}`);
+        i = j;
+        continue;
+      }
+      if (!next || FIELD_LABEL.test(next)) continue; // a label with no value — drop it
+    }
+    out.push(lines[i]);
+  }
+  return out;
+}
+
 export function parseWhatsappOrder(raw: string): ParsedOrder {
   const out: ParsedOrder = {};
-  const rawLines = raw.split(/\r?\n/);
+  const rawLines = joinLabelLines(raw.split(/\r?\n/));
   const items: string[] = [];
   const addressParts: string[] = [];
   const notes: string[] = [];
@@ -303,8 +354,9 @@ export function parseWhatsappOrder(raw: string): ParsedOrder {
   })();
 
   for (const [ri, rawLine] of rawLines.entries()) {
-    const isProductBullet = /^\s*(?:🔹|🔸|▪️|▫️|•|◾|➤|👉)/u.test(rawLine);
     let line = tidy(rawLine);
+    // "• Name: …", "• Contact Number: …" — a bullet in front of a form field, not a product.
+    const isProductBullet = /^\s*(?:🔹|🔸|▪️|▫️|•|◾|➤|👉)/u.test(rawLine) && !FIELD_LABEL.test(line);
     if (!line) continue;
     // "( ORDER HERE ) 3pc shoes" — the form's heading with the item on the same line
     const oh = line.match(/^\(?\s*order\s*here\s*\)?\s*[:\-]?\s*([a-z0-9].*)$/i);
@@ -423,7 +475,7 @@ export function parseWhatsappOrder(raw: string): ParsedOrder {
     }
 
     // --- Labelled fields: "Label: value", "Label - value", or "Emirate sharjha"
-    const lab = line.match(/^(name|customer(?:\s*name)?|full\s*name|ph|phone|mobile(?:\s*no\.?)?|mob(?:\s*no\.?)?|contact(?:\s*no\.?)?|tel|whats\s*app|whatsapp|number|address|addr|location|loc|place|area\s*name|area|building|landmark|delivery\s*address|delivery\s*time|preferred\s*time|timing|time|emirate|city|state|items?|products?|fragrances?|perfumes?|scents?|order\s*details|notes?|remarks?|instructions?)\s*(?:[:：=\-–]\s*|\s+(?=\S))(.+)$/i);
+    const lab = line.match(/^(name|customer(?:\s*name)?|full\s*name|ph|phone|(?:phone|mobile|mob|contact|whats\s*app|whatsapp)\s*(?:number|num|no\.?)|mobile(?:\s*no\.?)?|mob(?:\s*no\.?)?|contact(?:\s*no\.?)?|tel|whats\s*app|whatsapp|number|address|addr|location|loc|place|area\s*name|area|building|landmark|delivery\s*address|delivery\s*time|preferred\s*time|timing|time|emirate|city|state|items?|products?|fragrances?|perfumes?|scents?|order\s*details|notes?|remarks?|instructions?)\s*(?:[:：=\-–,]\s*|\s+(?=\S))(.+)$/i);
     // "No: +971…" — phone
     const noLab = line.match(/^(?:no|num|nmbr|nbr)\.?\s*[:：]\s*(.+)$/i);
     if (noLab && PHONE_RE.test(noLab[1])) {
@@ -447,7 +499,10 @@ export function parseWhatsappOrder(raw: string): ParsedOrder {
       } else if (/^(time|timing|delivery\s*time|preferred\s*time)/.test(key)) {
         notes.push(`Time: ${value}`);
       } else if (/^(emirate|city|state)/.test(key)) {
-        out.emirate = detectEmirate(value) ?? value.toUpperCase();
+        // Never invent an emirate from a word we don't know ("Dubail" → Dubai; nonsense → left blank).
+        const em = detectEmirate(value) ?? fuzzyEmirate(value);
+        if (em) out.emirate = em;
+        else leftovers.push({ t: value, i: li });
       } else if (/^(item|product|order|fragrance|perfume|scent)/.test(key)) {
         const partsL = value.split(/\s*[,;]\s*/).filter(Boolean);
         const one = partsL.length === 1 ? parseItemLine(partsL[0], false) : null;
@@ -505,6 +560,8 @@ export function parseWhatsappOrder(raw: string): ParsedOrder {
     if (inAddress && !itemsSection && !isProductBullet && !PHONE_RE.test(line) &&
         (!emirateForOrder(addressParts.join(" ")) || !!emirateForOrder(line)) &&
         !/[-–=]\s*\d{2,}\s*$/.test(line) &&
+        // a known product or a number alone (the amount) ends the address
+        !isKnownProduct(line.replace(/\s+\d+\s*$/, "")) && !/^\d{2,6}(?:\.\d+)?\s*(?:\/-)?$/.test(line) &&
         !new RegExp(String.raw`\b${CUR}\b|[x×*]\s*\d|\d\s*[x×*]\s|\d\s*${UNIT}\b|\b(?:qty|quantity)\b`, "i").test(line)) {
       addressParts.push(line);
       continue;

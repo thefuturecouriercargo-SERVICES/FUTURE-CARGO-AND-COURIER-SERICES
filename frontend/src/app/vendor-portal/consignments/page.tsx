@@ -39,7 +39,7 @@ function NewConsignment() {
       // Opened from the saved list with ?edit=<id> → load that consignment into the form.
       const id = new URLSearchParams(window.location.search).get("edit");
       const b = id && list.find((x) => x.id === id);
-      if (b && b.status === "AWAITING_PICKUP" && !b.labelPrintedAt) setEditing(b); // only before printing
+      if (b && b.status === "AWAITING_PICKUP") setEditing(b); // until picked up (printed labels are printed again)
     });
   }, [vendor, load]);
 
