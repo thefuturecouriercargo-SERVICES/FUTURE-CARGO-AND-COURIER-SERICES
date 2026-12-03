@@ -534,7 +534,39 @@ export async function syncWooOrders(conn: string, triggeredBy: string | null = n
     orders.push(...batch);
     if (batch.length < 100) break;
   }
-  orders.reverse(); // import oldest first, so CNs follow the order they were placed
+  // Orders the vendor kept on hold and marked completed only later (placed 30 Nov,
+  // completed 3 Dec) fall outside the "placed after" window above. Also fetch every
+  // order CHANGED in the last 2 days, and take those placed within the last 30 days.
+  try {
+    const changedAfter = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString();
+    const oldestPlaced = Date.now() - 30 * 24 * 60 * 60 * 1000;
+    const have = new Set(orders.map((o) => o.id));
+    const late: WooOrder[] = [];
+    // Capped at 3 pages: a shop too old to know modified_after returns everything.
+    for (let page = 1; page <= 3; page++) {
+      const batch = await wooGet<WooOrder[]>(conn, "orders", {
+        status: cfg.statuses.join(","),
+        modified_after: changedAfter,
+        per_page: "100",
+        page: String(page),
+        orderby: "date",
+        order: "desc",
+      });
+      for (const o of batch) {
+        const placed = placedAtOf(o)?.getTime() ?? new Date(o.date_created).getTime();
+        if (!have.has(o.id) && placed >= oldestPlaced) {
+          have.add(o.id);
+          late.push(o);
+        }
+      }
+      if (batch.length < 100) break;
+    }
+    orders.push(...late);
+  } catch {
+    /* the normal fetch above still runs */
+  }
+  // import oldest first, so CNs follow the order they were placed
+  orders.sort((a, b) => new Date(a.date_created).getTime() - new Date(b.date_created).getTime());
 
   let imported = 0;
   let skipped = 0;
