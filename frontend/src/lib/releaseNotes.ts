@@ -6,10 +6,10 @@
  * items per list. Leave a list empty to show only "bugs cleared".
  */
 export const RELEASE_NOTES = {
-  driver: [
-    "NEW FLOWING SCROLL: CARDS GENTLY BREATHE WHILE YOU SCROLL",
-    "ON DELIVERIES, BY AREA AND HISTORY",
-  ],
-  admin: [] as string[],
+  driver: [] as string[],
+  admin: [
+    "SCAN PAGE: TAP OUTSIDE AREAS FOR DATE-WISE COUNTS OF THE MONTH",
+    "SHARE PDF FOR EACH DAY, OR ALL DAYS OF THE MONTH IN ONE PDF",
+  ] as string[],
   vendor: [] as string[],
 };

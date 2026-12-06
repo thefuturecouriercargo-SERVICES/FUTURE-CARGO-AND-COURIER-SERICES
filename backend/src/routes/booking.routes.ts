@@ -159,6 +159,59 @@ router.get(
   })
 );
 
+/**
+ * Outside areas, month view: for every batch day of the month (the day the vendor
+ * added the orders — same day shown on the Scan page box), Inspired & Escalo
+ * parcels already scanned that go to outside areas, per area, with the CN list.
+ */
+router.get(
+  "/outside-month",
+  requireRole("SUPER_ADMIN", "MANAGER"),
+  asyncHandler(async (req, res) => {
+    const todayStr = new Date(Date.now() + 4 * 3600 * 1000).toISOString().slice(0, 10);
+    const month = typeof req.query.month === "string" && /^\d{4}-\d{2}$/.test(req.query.month) ? req.query.month : todayStr.slice(0, 7);
+    const [y, m] = month.split("-").map(Number);
+    const first = `${month}-01`;
+    const daysIn = new Date(Date.UTC(y, m, 0)).getUTCDate();
+    const start = dubaiDay(first).start;
+    const end = new Date(start.getTime() + daysIn * 86400000);
+    const bookings = await prisma.booking.findMany({
+      where: {
+        createdAt: { gte: start, lt: end },
+        status: { notIn: ["REJECTED", "AWAITING_PICKUP"] },
+        OR: [{ vendor: { name: { contains: "INSPIRED", mode: "insensitive" } } }, { vendor: { name: { contains: "ESCALO", mode: "insensitive" } } }],
+      },
+      select: { cnNo: true, vendorRef: true, customerName: true, address: true, emirate: true, codAmount: true, createdAt: true, vendor: { select: { name: true } } },
+      orderBy: { cnNo: "asc" },
+    });
+    type P = { cnNo: number; vendor: string; vendorRef: string | null; customerName: string; address: string; area: string; codAmount: number };
+    const days = new Map<string, P[]>();
+    for (const b of bookings) {
+      const area = outsideAreaOf(b.emirate, b.address);
+      if (!area) continue;
+      const day = new Date(b.createdAt.getTime() + 4 * 3600 * 1000).toISOString().slice(0, 10);
+      const vendor = b.vendor.name.toUpperCase().includes("INSPIRED") ? "INSPIRED" : "ESCALO";
+      const list = days.get(day) ?? [];
+      list.push({ cnNo: b.cnNo, vendor, vendorRef: b.vendorRef, customerName: b.customerName, address: b.address ?? "", area, codAmount: b.codAmount });
+      days.set(day, list);
+    }
+    const out = [];
+    for (let d = 1; d <= daysIn; d++) {
+      const day = `${month}-${String(d).padStart(2, "0")}`;
+      if (day > todayStr) break;
+      const list = (days.get(day) ?? []).sort((a, b) => a.area.localeCompare(b.area) || a.vendor.localeCompare(b.vendor) || a.cnNo - b.cnNo);
+      out.push({
+        day,
+        inspired: list.filter((p) => p.vendor === "INSPIRED").length,
+        escalo: list.filter((p) => p.vendor === "ESCALO").length,
+        total: list.length,
+        list,
+      });
+    }
+    res.json({ month, areas: OUTSIDE_AREAS, days: out });
+  })
+);
+
 router.get(
   "/",
   requireRole("SUPER_ADMIN", "MANAGER"),
