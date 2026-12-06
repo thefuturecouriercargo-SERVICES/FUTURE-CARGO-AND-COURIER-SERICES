@@ -300,23 +300,9 @@ router.get(
 
     const delivered = orders.filter((o) => o.status === "DELIVERED");
     const notCancelled = orders.filter((o) => o.status !== "CANCELLED");
-    // Out for delivery, whatever day it was entered.
-    // Today: every parcel still on the way right now.
-    // Past day: every parcel (entered that day or earlier) that was still on the way
-    // at the end of that day — pending now, or delivered / cancelled only after that day.
-    const outNow =
-      end.getTime() > Date.now()
-        ? await prisma.order.count({ where: { vendorId, status: { in: ["PENDING", "TRANSFER"] } } })
-        : await prisma.order.count({
-            where: {
-              vendorId,
-              date: { lte: day },
-              OR: [
-                { status: { in: ["PENDING", "TRANSFER"] } },
-                { status: { in: ["DELIVERED", "CANCELLED"] }, resolvedAt: { gte: end } },
-              ],
-            },
-          });
+    // Out for delivery: every parcel still on the way right now, whatever day it was
+    // entered — the same live number on every day view.
+    const outNow = await prisma.order.count({ where: { vendorId, status: { in: ["PENDING", "TRANSFER"] } } });
     // Live split for the Home boxes: parcels delivered / cancelled during this day
     // (12 midnight to 12 midnight Dubai), whatever day they were entered.
     // Total = still out for delivery + delivered that day + cancelled that day.

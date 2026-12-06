@@ -259,8 +259,8 @@ function Home() {
   }, [q]);
 
   const s = data?.summary;
-  // Every day (today or past): Total = out for delivery at the end of that day (all days'
-  // parcels) + delivered that day + cancelled that day.
+  // Every day: Out for delivery = still pending right now (any day's order);
+  // Delivered / Cancelled = done on that day. Total = the three added up.
   const live = s
     ? {
         out: s.outNow ?? s.pending,

@@ -9,7 +9,7 @@ export const RELEASE_NOTES = {
   driver: [] as string[],
   admin: [] as string[],
   vendor: [
-    "PAST DAYS NOW SHOW ALL PARCELS STILL OUT FOR DELIVERY THAT DAY",
+    "OUT FOR DELIVERY ALWAYS SHOWS ALL PARCELS STILL PENDING NOW",
     "DELIVERED AND CANCELLED SHOW WHAT WAS DONE ON THAT DAY",
   ] as string[],
 };
