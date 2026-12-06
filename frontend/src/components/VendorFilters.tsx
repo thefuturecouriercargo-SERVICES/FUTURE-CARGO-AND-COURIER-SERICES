@@ -112,5 +112,5 @@ export function useVendorFilters(items: VendorCardItem[], statuses: StatusKey[] 
     </div>
   );
 
-  return { shown, bar, key, active };
+  return { shown, bar, key, active, status };
 }

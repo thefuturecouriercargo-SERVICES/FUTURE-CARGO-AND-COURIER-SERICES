@@ -6,12 +6,10 @@
  * items per list. Leave a list empty to show only "bugs cleared".
  */
 export const RELEASE_NOTES = {
-  driver: [
-    "SCROLLING IS NOW SMOOTH — NO MORE PAGE ZOOM-OUT WHILE SCROLLING",
+  driver: [] as string[],
+  admin: [] as string[],
+  vendor: [
+    "DAILY: ALL TAB NOW SHOWS THE TOTAL AMOUNT OF EVERY ENTRY OF THE DAY",
+    "DAILY: ON THE WAY / DELIVERED / CANCELLED SHOW THEIR OWN TOTAL − DL CHARGE = BALANCE",
   ],
-  admin: [
-    "CANCEL & PICKUP: TICK CNS IN THE PENDING LIST AND TAP \"RECEIVED SELECTED\"",
-    "CANCEL & PICKUP: SELECT ALL BOX TO RECEIVE THE WHOLE LIST AT ONCE",
-  ],
-  vendor: [] as string[],
 };
