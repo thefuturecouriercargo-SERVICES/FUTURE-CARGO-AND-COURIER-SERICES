@@ -330,9 +330,30 @@ router.get(
             orderBy: [{ date: "desc" }, { slNo: "asc" }],
           })
         : [];
+    // Orders page (carry=1, any day): the day's carry-forward list — every parcel entered
+    // that day or earlier that was not yet delivered / cancelled when the day started.
+    // Status is shown as it stood at the end of that day (later deliveries show "On the way").
+    const carried =
+      req.query.carry === "1"
+        ? (
+            await prisma.order.findMany({
+              where: {
+                vendorId,
+                date: { lte: day },
+                OR: [{ status: { in: ["PENDING", "TRANSFER"] } }, { resolvedAt: { gte: start } }],
+              },
+              include: { booking: { select: PORTAL_BOOKING_SELECT } },
+              orderBy: [{ date: "desc" }, { slNo: "asc" }],
+            })
+          ).map((o) =>
+            (o.status === "DELIVERED" || o.status === "CANCELLED") && o.resolvedAt && o.resolvedAt >= end
+              ? { ...o, status: "PENDING" as typeof o.status }
+              : o
+          )
+        : null;
     res.json({
       date: formatDate(day),
-      orders: [...orders, ...older],
+      orders: carried ?? [...orders, ...older],
       waiting,
       summary: {
         total: orders.length,

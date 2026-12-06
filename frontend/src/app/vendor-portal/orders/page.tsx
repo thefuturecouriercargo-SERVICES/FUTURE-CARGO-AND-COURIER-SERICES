@@ -10,7 +10,7 @@ import { useLiveRefresh } from "@/lib/useLiveRefresh";
 import { DailyData, DateSwitch, VendorOrderCard, dayItems, dubaiToday } from "@/components/VendorCards";
 import { useVendorFilters } from "@/components/VendorFilters";
 
-/** Orders of one Daily Entry day (today by default; today also lists earlier parcels still on the way) — date, search, status and emirate filters. */
+/** Orders of one day, carry-forward: parcels still pending when the day started + that day's new ones (status as at the day's end) — date, search, status and emirate filters. */
 function Orders() {
   const { vendor } = useVendorAuth();
   const [date, setDate] = useState(dubaiToday());
@@ -18,7 +18,7 @@ function Orders() {
   const [openKey, setOpenKey] = useState<string | null>(null);
 
   const load = useCallback(async () => {
-    setData(keep(`orders:${date}`, await apiFetch<DailyData>("/vendor-portal/daily", { query: { date, ...(date === dubaiToday() ? { open: "1" } : {}) } })));
+    setData(keep(`orders:${date}`, await apiFetch<DailyData>("/vendor-portal/daily", { query: { date, carry: "1" } })));
   }, [date]);
   useLiveRefresh(load);
   useEffect(() => {
