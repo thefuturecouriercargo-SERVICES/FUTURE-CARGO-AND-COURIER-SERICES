@@ -1142,7 +1142,7 @@ export default function DriverPortalPage() {
         </div>
       </div>
       {(
-        <div className="relative z-40 mb-3">
+        <div className="relative z-20 mb-3">
           <div className="flex items-center gap-2">
             <button type="button" onClick={goHome} aria-label="Back" className="flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-navy px-4 font-mono text-[11.5px] font-bold uppercase tracking-wide text-white shadow active:scale-95">← Back</button>
             <input

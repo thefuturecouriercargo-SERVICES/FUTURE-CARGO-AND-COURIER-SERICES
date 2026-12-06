@@ -6,7 +6,9 @@
  * items per list. Leave a list empty to show only "bugs cleared".
  */
 export const RELEASE_NOTES = {
-  driver: [] as string[],
+  driver: [
+    "BY AREA: BACK / SEARCH / SCAN ROW NOW SCROLLS UNDER THE COUNTER BOX",
+  ],
   admin: [] as string[],
   vendor: [
     "HOME: TOTAL = OUT FOR DELIVERY + DELIVERED TODAY + CANCELLED TODAY",
