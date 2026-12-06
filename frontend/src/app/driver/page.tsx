@@ -630,7 +630,9 @@ export default function DriverPortalPage() {
   // Area cards (A1): one card per area; tap to open its parcels. Progress counts the whole day.
   const [openAreaKey, setOpenAreaKey] = useState<string | null | undefined>(undefined);
   // Scroll feel on Deliveries / By Area / History: the counter box leans with the
-  // scroll speed. (The page zoom-out while scrolling was removed, 6 Dec 2026.)
+  // scroll speed, and the cards "breathe" (owner's pick #5, 6 Dec 2026) — cards
+  // near the middle of the screen stay full size while the rest shrink a little
+  // with scroll speed, then settle back when scrolling stops.
   const counterRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -639,17 +641,46 @@ export default function DriverPortalPage() {
     let last = window.scrollY;
     let v = 0;
     let raf = 0;
+    let cards: HTMLElement[] = [];
+    const findCards = () => {
+      const el = contentRef.current;
+      if (!el) return [];
+      // Top-level white cards only (not boxes inside a card).
+      return Array.from(el.querySelectorAll<HTMLElement>(".rounded-2xl")).filter((e) => !e.parentElement?.closest(".rounded-2xl"));
+    };
+    const clearCards = () => {
+      for (const e of cards) e.style.transform = "";
+      cards = [];
+    };
     const tick = () => {
       const cur = window.scrollY;
-      v = v * 0.8 + (cur - last) * 0.2;
+      v = v * 0.85 + (cur - last) * 0.15;
       last = cur;
       const c = counterRef.current;
       if (Math.abs(v) > 0.05) {
         if (c) c.style.transform = `perspective(400px) rotateX(${Math.max(-14, Math.min(14, v * 0.6)).toFixed(1)}deg)`;
+        const el = contentRef.current;
+        // Never transform while a pop-up (fixed) is open or a parcel is being dragged.
+        if (el && !el.querySelector(".fixed") && !dragRef.current) {
+          if (cards.length === 0) cards = findCards();
+          const h = window.innerHeight;
+          const sp = Math.min(1, Math.abs(v) / 14);
+          for (const e of cards) {
+            const r = e.getBoundingClientRect();
+            if (r.bottom < -50 || r.top > h + 50) {
+              if (e.style.transform) e.style.transform = "";
+              continue;
+            }
+            const d = Math.abs((r.top + r.height / 2) / h - 0.55);
+            const sc = 1 - sp * Math.min(0.12, d * 0.22);
+            e.style.transform = sc < 0.999 ? `scale(${sc.toFixed(3)})` : "";
+          }
+        } else clearCards();
         raf = requestAnimationFrame(tick);
       } else {
         v = 0;
         if (c) c.style.transform = "";
+        clearCards();
         raf = 0;
       }
     };
@@ -660,6 +691,7 @@ export default function DriverPortalPage() {
     return () => {
       window.removeEventListener("scroll", onScroll);
       if (raf) cancelAnimationFrame(raf);
+      clearCards();
       if (counterRef.current) counterRef.current.style.transform = "";
     };
   }, [view]);
