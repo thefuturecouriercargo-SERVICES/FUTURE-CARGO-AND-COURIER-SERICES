@@ -99,7 +99,7 @@ const BANK_GUIDE = [
   "- 'Domestic Transfer' screen with 'Transfer On: Now' and Fees — normal confirmation screen.",
   "ALSO NORMAL: wording 'initiated', 'submitted', 'expected to be credited'; purposes like Family Support, Commission, Personal transfer, Own Account Transfer, Cards and Mobile wallet, Financial services; 'Individual' account type; photos of a phone screen; masked names/accounts; no time; no sender name (only 'Savings Account' / 'Smart Account').",
   "AMOUNT: give the TRANSFER amount (e.g. 'Amount', 'Transfer amount', 'Net credit amount') — NOT the total debited with fees/VAT (235.50 → 235, 295.51 → 295). If no amount is shown, use null.",
-  "DATE: if no date is printed, take it from the reference when it carries one (MLC DDMMYY…, IPP-YYYYMMDD-…).",
+  "DATE: UAE receipts print dates DAY first — 04/12/2026 is 4 December 2026, not 12 April. If no date is printed, take it from the reference when it carries one (MLC DDMMYY…, IPP-YYYYMMDD-…).",
   "Mark fakeRisk high ONLY for clear editing (mismatched fonts/alignment/pasted patches), a FAILED / REJECTED / CANCELLED transfer, money sent to a different account number than ours, or something that is not a transfer at all.",
 ].join("\n");
 
@@ -129,6 +129,25 @@ function dateFromRef(ref: string | null | undefined): string | null {
     const x = new Date(d);
     return Number.isNaN(x.getTime()) || x.toISOString().slice(0, 10) !== d ? null : d;
   }
+}
+
+/**
+ * The receipt's real day. UAE receipts print dates as DD/MM/YYYY, and "04/12/2026" was once read as
+ * 12 Apr instead of 4 Dec (CN 47204576, 5 Dec 2026). A date far from the day the receipt was added is
+ * tried with day and month swapped; if that still doesn't fit, the day it was added is used.
+ */
+function sensibleDate(read: string | null | undefined, addedAt: Date): string | null {
+  if (!read || !/^\d{4}-\d{2}-\d{2}$/.test(read)) return null;
+  const added = new Date(dubaiDateStr(addedAt)).getTime();
+  const fits = (d: string) => {
+    const t = new Date(d).getTime();
+    return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === d && t >= added - 10 * DAY && t <= added + 1 * DAY;
+  };
+  if (fits(read)) return read;
+  const [y, m, d] = read.split("-");
+  const swapped = `${y}-${d}-${m}`;
+  if (fits(swapped)) return swapped;
+  return null;
 }
 
 const RECEIPT_TOOL = {
@@ -173,7 +192,7 @@ async function readReceipt(id: string, fileName?: string | null) {
     data: {
       readDone: true,
       readAmount: out?.amount ?? null,
-      readDate: dateFromRef(out?.reference) ?? (out?.date && /^\d{4}-\d{2}-\d{2}$/.test(out.date) ? out.date : null),
+      readDate: dateFromRef(out?.reference) ?? sensibleDate(out?.date, r.createdAt),
       readRef: out?.reference ?? null,
       readFrom: out?.from ?? null,
       readNote: out ? shortNote(out.note) : "COULD NOT READ",
@@ -360,16 +379,26 @@ async function matchAll() {
   const statements = await prisma.bankStatement.findMany({ where: { createdAt: { gte: new Date(Date.now() - 30 * DAY) }, state: { not: "FAILED" } }, orderBy: { createdAt: "asc" } });
   if (!statements.length) return { received: 0, notReceived: 0 };
   const credits: (Credit & { key: string })[] = [];
-  let coveredTo = "";
+  // Days each statement covers (from → to). A receipt is "not received" only when a statement
+  // covers its day — a 4 Dec statement says nothing about a 26 Nov transfer.
+  const ranges: { from: string; to: string }[] = [];
   for (const s of statements) {
-    (s.credits as unknown as Credit[]).forEach((c, i) => credits.push({ ...c, key: `${s.id}:${i}` }));
-    const last = s.toDate ?? (s.credits as unknown as Credit[]).map((c) => c.date ?? "").sort().pop() ?? "";
-    if (last > coveredTo) coveredTo = last;
+    const list = s.credits as unknown as Credit[];
+    list.forEach((c, i) => credits.push({ ...c, key: `${s.id}:${i}` }));
+    const days = list.map((c) => c.date ?? "").filter(Boolean).sort();
+    const from = s.fromDate ?? days[0] ?? "";
+    const to = s.toDate ?? days[days.length - 1] ?? "";
+    if (from && to) ranges.push({ from, to });
   }
+  const covered = (day: string) => ranges.some((x) => day >= x.from && day <= x.to);
   // Credits already used by a received receipt can't pay a second one.
   const used = new Set((await prisma.bankReceipt.findMany({ where: { status: "RECEIVED", matchLine: { not: null } }, select: { matchLine: true } })).map((r) => r.matchLine!.split(" | ")[0]));
   const open = await prisma.bankReceipt.findMany({ where: { status: { not: "RECEIVED" }, createdAt: { gte: FROM_TIME } }, orderBy: { createdAt: "asc" } });
 
+  // Receipts admin marked "not received" by hand stay that way.
+  const manualMarks = new Set(
+    (await prisma.auditLog.findMany({ where: { action: "BANK_RECEIPT_MARK", entityId: { in: open.map((r) => r.id) } }, select: { entityId: true } }).catch(() => [] as { entityId: string | null }[])).map((a) => a.entityId!)
+  );
   let received = 0;
   let notReceived = 0;
   // One transfer paying several CNs of the same customer: the CNs share one bank line.
@@ -390,7 +419,7 @@ async function matchAll() {
     const isSplit = (await prisma.bankReceipt.count({ where: { orderId: r.orderId } })) > 1;
     if (isSplit && !(r.readAmount != null && r.readAmount > 0)) continue;
     const want = r.readAmount != null && r.readAmount > 0 ? r.readAmount : r.amount;
-    const day = r.readDate ?? dubaiDateStr(r.createdAt);
+    const day = dateFromRef(r.readRef) ?? sensibleDate(r.readDate, r.createdAt) ?? dubaiDateStr(r.createdAt);
     const t = new Date(day).getTime();
     const ref = norm(r.readRef);
     const names = nameWords(r.readFrom);
@@ -417,10 +446,13 @@ async function matchAll() {
       await clearFlagIfPaid(r.id);
       receivedShared.push({ id: r.id, orderId: r.orderId, hash: r.hash, readRef: r.readRef, matchLine: `${hit.key} | ${hit.date ?? ""} · AED ${hit.amount} · ${hit.description}`.slice(0, 400) });
       received++;
-    } else if (coveredTo && day <= coveredTo) {
-      // The statement covers the receipt's day but the money isn't there.
+    } else if (covered(day)) {
+      // A statement covers the receipt's day but the money isn't there.
       if (r.status !== "NOT_RECEIVED") await prisma.bankReceipt.update({ where: { id: r.id }, data: { status: "NOT_RECEIVED", checkedAt: new Date() } });
       notReceived++;
+    } else if (r.status === "NOT_RECEIVED" && r.matchLine == null && r.checkedAt && !manualMarks.has(r.id)) {
+      // Marked "not received" earlier by a statement that never covered its day — back to waiting.
+      await prisma.bankReceipt.update({ where: { id: r.id }, data: { status: "WAITING", checkedAt: null } });
     }
   }
   return { received, notReceived };
@@ -486,7 +518,17 @@ async function recoverOnStart() {
     .findMany({ where: { data: { not: null }, createdAt: { gte: FROM_TIME }, OR: [{ readDone: false }, { readNote: "COULD NOT READ" }] }, select: { id: true } })
     .catch(() => [] as { id: string }[]);
   for (const f of failed) await readReceipt(f.id).catch(() => undefined);
-  if (failed.length) await matchAll().catch(() => undefined);
+  // Day/month read the wrong way round (12 Apr instead of 4 Dec) — fix the stored date.
+  const dated = await prisma.bankReceipt
+    .findMany({ where: { readDate: { not: null }, createdAt: { gte: FROM_TIME } }, select: { id: true, readDate: true, readRef: true, createdAt: true } })
+    .catch(() => [] as { id: string; readDate: string | null; readRef: string | null; createdAt: Date }[]);
+  for (const d of dated) {
+    if (dateFromRef(d.readRef)) continue;
+    const fixed = sensibleDate(d.readDate, d.createdAt);
+    if (fixed !== d.readDate) await prisma.bankReceipt.update({ where: { id: d.id }, data: { readDate: fixed } }).catch(() => undefined);
+  }
+  // Match again with the fixed rules, against the statements already uploaded.
+  await matchAll().catch(() => undefined);
 }
 setTimeout(() => void recoverOnStart(), 15_000);
 setInterval(() => void pruneBankReceipts(), 6 * 60 * 60 * 1000);
@@ -744,6 +786,7 @@ router.post(
     const r = await prisma.bankReceipt.update({ where: { id: req.params.id }, data: { status, checkedAt: new Date(), matchLine: status === "RECEIVED" ? "manual | MARKED BY ADMIN" : null } });
     await syncOrderConfirmed(r.orderId);
     if (status === "RECEIVED") await clearFlagIfPaid(r.id);
+    await writeAuditLog({ userId: req.user!.sub, action: "BANK_RECEIPT_MARK", entity: "BankReceipt", entityId: r.id, meta: { status, cnNo: r.cnNo } });
     res.json({ ok: true });
   })
 );
