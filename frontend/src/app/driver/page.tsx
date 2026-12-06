@@ -629,9 +629,8 @@ export default function DriverPortalPage() {
   const areaGroups = useMemo(() => groupByArea(areaFiltered, areaOrder, parcelOrder), [areaFiltered, areaOrder, parcelOrder]);
   // Area cards (A1): one card per area; tap to open its parcels. Progress counts the whole day.
   const [openAreaKey, setOpenAreaKey] = useState<string | null | undefined>(undefined);
-  // Scroll feel on Deliveries / By Area / History: the page steps back a little
-  // while scrolling and settles when you stop; the counter box leans with the
-  // scroll speed.
+  // Scroll feel on Deliveries / By Area / History: the counter box leans with the
+  // scroll speed. (The page zoom-out while scrolling was removed, 6 Dec 2026.)
   const counterRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -640,7 +639,6 @@ export default function DriverPortalPage() {
     let last = window.scrollY;
     let v = 0;
     let raf = 0;
-    let settle: ReturnType<typeof setTimeout> | null = null;
     const tick = () => {
       const cur = window.scrollY;
       v = v * 0.8 + (cur - last) * 0.2;
@@ -656,30 +654,13 @@ export default function DriverPortalPage() {
       }
     };
     const onScroll = () => {
-      const el = contentRef.current;
-      // Never transform while a pop-up (fixed) sits inside the page.
-      if (el && !el.querySelector(".fixed")) {
-        const top = el.getBoundingClientRect().top;
-        el.style.transformOrigin = `50% ${Math.round(window.innerHeight / 2 - top)}px`;
-        el.style.transform = "scale(.96)";
-        el.style.borderRadius = "16px";
-      }
-      if (settle) clearTimeout(settle);
-      settle = setTimeout(() => {
-        if (contentRef.current) {
-          contentRef.current.style.transform = "";
-          contentRef.current.style.borderRadius = "";
-        }
-      }, 140);
       if (!raf) raf = requestAnimationFrame(tick);
     };
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => {
       window.removeEventListener("scroll", onScroll);
       if (raf) cancelAnimationFrame(raf);
-      if (settle) clearTimeout(settle);
       if (counterRef.current) counterRef.current.style.transform = "";
-      if (contentRef.current) contentRef.current.style.transform = "";
     };
   }, [view]);
   const [priorityPick, setPriorityPick] = useState<AreaGroup | null>(null);
@@ -1537,7 +1518,7 @@ export default function DriverPortalPage() {
         );
       })()}
 
-      <div key={view} ref={contentRef} className={view === "home" ? undefined : "fc-stack"} style={{ transition: "transform .35s cubic-bezier(.32,.72,0,1), border-radius .35s" }}>
+      <div key={view} ref={contentRef} className={view === "home" ? undefined : "fc-stack"}>
       {view === "area" ? (
         areaPage
       ) : view === "home" ? (

@@ -89,6 +89,30 @@ export default function ReturnsPage() {
     }
   }
 
+  // Tick several CNs in the pending list and mark them all received back in one tap.
+  async function receiveMany(cns: string[]) {
+    if (cns.length === 0 || busy) return;
+    if (!(await confirmDialog(`Mark ${cns.length} CN${cns.length > 1 ? "s" : ""} as received back?`))) return;
+    setBusy(true);
+    let ok = 0;
+    const failed: string[] = [];
+    for (const cn of cns) {
+      try {
+        await apiFetch("/agent-report/pickup/receive", { method: "POST", body: { cn } });
+        ok++;
+      } catch (e) {
+        failed.push(`${cn}: ${e instanceof Error ? e.message : "failed"}`);
+      }
+    }
+    setMsg(
+      failed.length === 0
+        ? { ok: true, text: `✓ ${ok} CN${ok === 1 ? "" : "s"} received back` }
+        : { ok: false, text: `${ok} received · ${failed.length} not done — ${failed.join(" | ")}` },
+    );
+    setBusy(false);
+    load();
+  }
+
   async function undo(cn: string, type: PickupType) {
     if (!(await confirmDialog(`Undo "received back" for CN ${cn}? It goes back on the list to receive.`))) return;
     try {
@@ -178,18 +202,43 @@ export default function ReturnsPage() {
         </select>
       </div>
 
-      <PickupBox key={tab} type={tab} list={tab === "CANCEL" ? cancel : pickup} onUndo={undo} who={who} />
+      <PickupBox key={tab} type={tab} list={tab === "CANCEL" ? cancel : pickup} onUndo={undo} onReceive={receiveMany} receiving={busy} who={who} />
     </section>
     </div>
   );
 }
 
-function PickupBox({ type, list, onUndo, who }: { type: PickupType; list?: PickupList; onUndo: (cn: string, type: PickupType) => void; who: string }) {
+function PickupBox({
+  type,
+  list,
+  onUndo,
+  onReceive,
+  receiving,
+  who,
+}: {
+  type: PickupType;
+  list?: PickupList;
+  onUndo: (cn: string, type: PickupType) => void;
+  onReceive: (cns: string[]) => Promise<void>;
+  receiving: boolean;
+  who: string;
+}) {
   const [view, setView] = useState<"pending" | "received">("pending");
+  const [sel, setSel] = useState<Set<string>>(new Set());
   const info = PICK_INFO[type];
   const pending = list?.pending ?? [];
   const received = list?.received ?? [];
   const total = pending.reduce((s, r) => s + r.order.total, 0);
+  // Drop ticks for CNs no longer in the pending list (received, or filtered out).
+  const picked = pending.filter((r) => sel.has(r.cn));
+  const allPicked = pending.length > 0 && picked.length === pending.length;
+  const toggle = (cn: string) =>
+    setSel((s) => {
+      const n = new Set(s);
+      if (n.has(cn)) n.delete(cn);
+      else n.add(cn);
+      return n;
+    });
 
   const [busy, setBusy] = useState(false);
   const whoLabel = who === "ALL" ? "" : who === "AGENT" ? "AGENTS" : who === "DRIVERS" ? "DRIVERS" : who.toUpperCase();
@@ -353,6 +402,26 @@ function PickupBox({ type, list, onUndo, who }: { type: PickupType; list?: Picku
         ))}
       </div>
 
+      {view === "pending" && pending.length > 0 && (
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-2 border border-line bg-paper px-3 py-2">
+          <label className="flex cursor-pointer items-center gap-2 font-mono text-[11px] uppercase tracking-wide text-navy">
+            <input type="checkbox" className="h-4 w-4 accent-navy" checked={allPicked} onChange={() => setSel(allPicked ? new Set() : new Set(pending.map((r) => r.cn)))} />
+            {picked.length > 0 ? `${picked.length} selected · AED ${fmtNumber(picked.reduce((s, r) => s + r.order.total, 0))}` : "Select all"}
+          </label>
+          <button
+            type="button"
+            disabled={picked.length === 0 || receiving}
+            onClick={async () => {
+              await onReceive(picked.map((r) => r.cn));
+              setSel(new Set());
+            }}
+            className="rounded bg-navy px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wide text-paper disabled:opacity-40"
+          >
+            {receiving ? "…" : `Received selected${picked.length ? ` (${picked.length})` : ""}`}
+          </button>
+        </div>
+      )}
+
       {view === "pending" &&
         (pending.length === 0 ? (
           <p className="border border-line bg-paper p-3 text-sm text-delivered">✓ Nothing pending to receive.</p>
@@ -361,6 +430,7 @@ function PickupBox({ type, list, onUndo, who }: { type: PickupType; list?: Picku
             <table className="data-table min-w-[560px]">
               <thead>
                 <tr>
+                  <th className="w-8"></th>
                   <th>CN</th>
                   <th>{info.on}</th>
                   <th>Vendor / Customer</th>
@@ -370,7 +440,10 @@ function PickupBox({ type, list, onUndo, who }: { type: PickupType; list?: Picku
               </thead>
               <tbody>
                 {pending.map((r) => (
-                  <tr key={r.cn}>
+                  <tr key={r.cn} onClick={() => toggle(r.cn)} className={`cursor-pointer ${sel.has(r.cn) ? "bg-paper-2" : ""}`}>
+                    <td onClick={(e) => e.stopPropagation()}>
+                      <input type="checkbox" className="h-4 w-4 accent-navy" checked={sel.has(r.cn)} onChange={() => toggle(r.cn)} />
+                    </td>
                     <td className="font-mono font-bold text-navy">
                       {r.cn}
                       <span className="block text-[10px] font-normal text-ink-soft">{fmtDate(r.order.date)}</span>
@@ -390,7 +463,7 @@ function PickupBox({ type, list, onUndo, who }: { type: PickupType; list?: Picku
               </tbody>
               <tfoot>
                 <tr>
-                  <td colSpan={4}>Pending to receive ({pending.length})</td>
+                  <td colSpan={5}>Pending to receive ({pending.length})</td>
                   <td className="text-right font-mono">{fmtNumber(total)}</td>
                 </tr>
               </tfoot>
