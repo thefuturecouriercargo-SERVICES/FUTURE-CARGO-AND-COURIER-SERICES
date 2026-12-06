@@ -302,6 +302,13 @@ router.get(
     const notCancelled = orders.filter((o) => o.status !== "CANCELLED");
     // Live: every parcel still on the way right now, whatever day it was entered.
     const outNow = await prisma.order.count({ where: { vendorId, status: { in: ["PENDING", "TRANSFER"] } } });
+    // Live split for the Home boxes: parcels delivered / cancelled during this day
+    // (12 midnight to 12 midnight Dubai), whatever day they were entered.
+    // Total = still out for delivery + delivered today + cancelled today.
+    const [doneDelivered, doneCancelled] = await Promise.all([
+      prisma.order.findMany({ where: { vendorId, status: "DELIVERED", resolvedAt: { gte: start, lt: end } }, select: { total: true } }),
+      prisma.order.count({ where: { vendorId, status: "CANCELLED", resolvedAt: { gte: start, lt: end } } }),
+    ]);
     // Orders page (today): also list parcels from earlier days that are still on the way.
     const older =
       req.query.open === "1"
@@ -321,6 +328,9 @@ router.get(
         pending: orders.filter((o) => o.status === "PENDING" || o.status === "TRANSFER").length,
         cancelled: orders.filter((o) => o.status === "CANCELLED").length,
         outNow,
+        liveDelivered: doneDelivered.length,
+        liveDeliveredAmount: doneDelivered.reduce((s, o) => s + o.total, 0),
+        liveCancelled: doneCancelled,
         awaitingPickup: waiting.filter((b) => b.status === "AWAITING_PICKUP").length,
         codTotal: notCancelled.reduce((s, o) => s + o.total, 0),
         deliveredAmount: delivered.reduce((s, o) => s + o.total, 0),

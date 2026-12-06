@@ -54,6 +54,9 @@ export interface DailyData {
     delivered: number;
     pending: number;
     outNow?: number;
+    liveDelivered?: number;
+    liveDeliveredAmount?: number;
+    liveCancelled?: number;
     cancelled: number;
     awaitingPickup: number;
     codTotal: number;

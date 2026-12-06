@@ -259,19 +259,30 @@ function Home() {
   }, [q]);
 
   const s = data?.summary;
-  const tiles = s
-    ? [
-        // Today: first box = every parcel on the way right now (all days). Past days: that day's entries.
-        day === dubaiToday()
-          ? { label: "Out for delivery", value: s.outNow ?? s.pending, color: "#D9B55A" }
-          : { label: "Consignments", value: s.total, color: "#F2F4F8" },
-        { label: "Delivered", value: s.delivered, color: "#34D399" },
-        { label: "Pending", value: s.pending, color: "#D9B55A" },
-        { label: "Cancelled", value: s.cancelled, color: "#F87171" },
-        { label: "Awaiting pickup", value: s.awaitingPickup, color: "#F2F4F8" },
-        { label: "Delivered (AED)", value: s.deliveredAmount, color: "#34D399" },
-      ]
-    : [];
+  // Today: live split — Total = out for delivery now (all days) + delivered today + cancelled today.
+  // Past days: that day's entries.
+  const isToday = day === dubaiToday();
+  const live = s
+    ? isToday
+      ? {
+          out: s.outNow ?? s.pending,
+          delivered: s.liveDelivered ?? s.delivered,
+          cancelled: s.liveCancelled ?? s.cancelled,
+          amount: s.liveDeliveredAmount ?? s.deliveredAmount,
+        }
+      : { out: s.pending, delivered: s.delivered, cancelled: s.cancelled, amount: s.deliveredAmount }
+    : null;
+  const tiles =
+    s && live
+      ? [
+          { label: "Total", value: live.out + live.delivered + live.cancelled, color: "#F2F4F8" },
+          { label: "Delivered", value: live.delivered, color: "#34D399" },
+          { label: "Out for delivery", value: live.out, color: "#D9B55A" },
+          { label: "Cancelled", value: live.cancelled, color: "#F87171" },
+          { label: "Awaiting pickup", value: s.awaitingPickup, color: "#F2F4F8" },
+          { label: "Delivered (AED)", value: live.amount, color: "#34D399" },
+        ]
+      : [];
 
   return (
     <div className="relative mx-auto max-w-xl lg:max-w-none">
@@ -343,7 +354,7 @@ function Home() {
                 <Tile key={t.label} label={t.label} value={t.value} color={t.color} delay={0.14 + i * 0.06} />
               ))}
             </div>
-            <StatusChart pending={day === dubaiToday() ? (s!.outNow ?? s!.pending) : s!.pending} delivered={s!.delivered} cancelled={s!.cancelled} />
+            <StatusChart pending={live!.out} delivered={live!.delivered} cancelled={live!.cancelled} />
             {week && <WeekBoxes days={week} selected={day} onPick={pickDay} />}
           </div>
 
