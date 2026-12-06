@@ -17,8 +17,8 @@ interface NewEntriesData {
   summary: { entries: number; totalAmount: number; deliveryCharge: number };
 }
 
-/** Daily: every new entry of the chosen date. All = plain total of every entry;
- *  a status tab = that tab's total − DL charge = balance (so cancels never shift the All figure). */
+/** Daily: every new entry of the chosen date. Every tab shows its own total − DL charge = balance;
+ *  All counts every entry (cancelled too), so a later cancel never shifts the All figures. */
 function Daily() {
   const { vendor } = useVendorAuth();
   const [date, setDate] = useState(dubaiToday());
@@ -35,11 +35,10 @@ function Daily() {
   }, [vendor, load]);
 
   const items = data?.entries ?? [];
-  const { shown, bar, key, active, status } = useVendorFilters(items);
+  const { shown, bar, key, active } = useVendorFilters(items);
   // Totals follow what is on screen (tab + search + emirate), counting every entry shown.
   const total = shown.reduce((s, e) => s + (e.amount || 0), 0);
   const dl = shown.reduce((s, e) => s + ((e as { deliveryCharge?: number }).deliveryCharge || 0), 0);
-  const isAll = status === "all";
 
   return (
     <div className="mx-auto max-w-xl lg:max-w-none">
@@ -58,18 +57,6 @@ function Daily() {
 
       {data && (
         <>
-          {isAll ? (
-            <section className="mt-3 flex items-center justify-between rounded-[14px] bg-[#131927] px-3.5 py-3">
-              <div>
-                <div className="text-[10px] text-[#8B93A7]">Total amount</div>
-                <div className="mt-1 text-[16px] font-semibold tabular-nums text-[#F2F4F8]">{fmtNumber(total)}</div>
-              </div>
-              <div className="text-right">
-                <div className="text-[10px] text-[#8B93A7]">Consignments</div>
-                <div className="mt-1 text-[16px] font-semibold tabular-nums text-[#D9B55A]">{shown.length}</div>
-              </div>
-            </section>
-          ) : (
             <section className="mt-3 grid grid-cols-3 rounded-[14px] bg-[#131927] py-3">
               <div className="px-3.5">
                 <div className="text-[10px] text-[#8B93A7]">Total amount</div>
@@ -84,7 +71,6 @@ function Daily() {
                 <div className="mt-1 text-[16px] font-semibold tabular-nums text-[#D9B55A]">{fmtNumber(total - dl)}</div>
               </div>
             </section>
-          )}
 
           {bar}
           <div className="mt-3 flex items-baseline justify-between">
