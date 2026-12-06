@@ -300,15 +300,26 @@ router.get(
 
     const delivered = orders.filter((o) => o.status === "DELIVERED");
     const notCancelled = orders.filter((o) => o.status !== "CANCELLED");
-    // Out for delivery: every parcel still on the way right now, whatever day it was
-    // entered — the same live number on every day view.
-    const outNow = await prisma.order.count({ where: { vendorId, status: { in: ["PENDING", "TRANSFER"] } } });
-    // Live split for the Home boxes: parcels delivered / cancelled during this day
-    // (12 midnight to 12 midnight Dubai), whatever day they were entered.
-    // Total = still out for delivery + delivered that day + cancelled that day.
-    const [doneDelivered, doneCancelled] = await Promise.all([
-      prisma.order.findMany({ where: { vendorId, status: "DELIVERED", resolvedAt: { gte: start, lt: end } }, select: { total: true } }),
-      prisma.order.count({ where: { vendorId, status: "CANCELLED", resolvedAt: { gte: start, lt: end } } }),
+    // Home boxes for the chosen day (carry-forward, 12 midnight to 12 midnight Dubai):
+    //   Total            = parcels still pending when the day started (any earlier day)
+    //                      + new parcels of that day
+    //   Delivered        = delivered during that day
+    //   Cancelled        = cancelled during that day
+    //   Out for delivery = Total − Delivered − Cancelled = still pending at the end of
+    //                      that day (or right now, for today) → next day's carry-forward.
+    const upToDay = { vendorId, date: { lte: day } };
+    const [outNow, doneDelivered, doneCancelled] = await Promise.all([
+      prisma.order.count({
+        where: {
+          ...upToDay,
+          OR: [
+            { status: { in: ["PENDING", "TRANSFER"] } },
+            { status: { in: ["DELIVERED", "CANCELLED"] }, resolvedAt: { gte: end } },
+          ],
+        },
+      }),
+      prisma.order.findMany({ where: { ...upToDay, status: "DELIVERED", resolvedAt: { gte: start, lt: end } }, select: { total: true } }),
+      prisma.order.count({ where: { ...upToDay, status: "CANCELLED", resolvedAt: { gte: start, lt: end } } }),
     ]);
     // Orders page (today): also list parcels from earlier days that are still on the way.
     const older =

@@ -259,8 +259,8 @@ function Home() {
   }, [q]);
 
   const s = data?.summary;
-  // Every day: Out for delivery = still pending right now (any day's order);
-  // Delivered / Cancelled = done on that day. Total = the three added up.
+  // Carry-forward: Total = pending carried into the day + that day's new parcels;
+  // Out for delivery = Total − Delivered − Cancelled (pending at the day's end).
   const live = s
     ? {
         out: s.outNow ?? s.pending,
