@@ -56,6 +56,7 @@ function Orders() {
             open={openKey === it.key}
             onToggle={() => setOpenKey(openKey === it.key ? null : it.key)}
             vendorName={vendor?.name}
+            showEntered
             delay={Math.min(i, 12) * 0.04}
           />
         ))}

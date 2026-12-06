@@ -261,6 +261,7 @@ router.get(
 // ---- Daily view & global search -------------------------------------------
 
 const PORTAL_BOOKING_SELECT = {
+  createdAt: true,
   customerName: true,
   customerPhone: true,
   address: true,

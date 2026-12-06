@@ -34,7 +34,8 @@ export interface DayOrder {
   status: string;
   emirate: string;
   remarks?: string | null;
-  booking?: OrderBookingDetails | null;
+  createdAt?: string;
+  booking?: (OrderBookingDetails & { createdAt?: string }) | null;
 }
 
 export interface WaitingBooking extends OrderBookingDetails {
@@ -85,6 +86,8 @@ export function dayItems(d: DailyData): VendorCardItem[] {
       status: o.status,
       note: o.remarks,
       booking: o.booking,
+      // Day the vendor / office typed it in (booking first, else the Daily Entry row).
+      enteredAt: o.booking?.createdAt ?? o.createdAt ?? null,
     })),
     ...d.waiting.map((b) => ({
       key: `b-${b.id}`,
@@ -96,6 +99,7 @@ export function dayItems(d: DailyData): VendorCardItem[] {
       status: b.status,
       note: b.rejectReason,
       booking: b,
+      enteredAt: b.createdAt,
     })),
   ];
 }
@@ -109,6 +113,8 @@ const STATUS: Record<string, { label: string; color: string }> = {
   REJECTED: { label: "Rejected", color: "#F87171" },
 };
 
+
+const enteredDay = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "Asia/Dubai" });
 
 const ST_GOLD = "#D9B55A", ST_GREEN = "#34D399", ST_RED = "#F87171", ST_DIM = "#2A3245";
 const shortWhen = (iso?: string | null) =>
@@ -195,8 +201,11 @@ export function VendorOrderCard({
   vendorName,
   delay = 0,
   animClass = "vp-in",
+  showEntered = false,
 }: {
   item: VendorCardItem;
+  /** Orders page: show the day it was typed in ("Entered 5 Dec") beside the CN. */
+  showEntered?: boolean;
   open: boolean;
   onToggle: () => void;
   vendorName?: string;
@@ -219,6 +228,7 @@ export function VendorOrderCard({
         <span className="flex w-full justify-between gap-3 text-[11px]">
           <span className="truncate text-[#8B93A7]">
             {item.emirate} · {item.cnNo}
+            {showEntered && item.enteredAt && <> · Entered {enteredDay(item.enteredAt)}</>}
           </span>
           <span className="shrink-0" style={{ color: st.color }}>
             {item.track && item.when ? item.when : st.label}
