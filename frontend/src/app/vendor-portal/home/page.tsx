@@ -261,11 +261,13 @@ function Home() {
   const s = data?.summary;
   const tiles = s
     ? [
-        { label: "Consignments", value: s.total, color: "#F2F4F8" },
+        // Today: first box = every parcel on the way right now (all days). Past days: that day's entries.
+        day === dubaiToday()
+          ? { label: "Out for delivery", value: s.outNow ?? s.pending, color: "#D9B55A" }
+          : { label: "Consignments", value: s.total, color: "#F2F4F8" },
         { label: "Delivered", value: s.delivered, color: "#34D399" },
-        // Today: every parcel on the way now (also older entries); past days: that day's entries.
-        { label: "Out for delivery", value: day === dubaiToday() ? (s.outNow ?? s.pending) : s.pending, color: "#D9B55A" },
-        { label: "Cancelled", value: s.cancelled, color: "#F2F4F8" },
+        { label: "Pending", value: s.pending, color: "#D9B55A" },
+        { label: "Cancelled", value: s.cancelled, color: "#F87171" },
         { label: "Awaiting pickup", value: s.awaitingPickup, color: "#F2F4F8" },
         { label: "Delivered (AED)", value: s.deliveredAmount, color: "#34D399" },
       ]
