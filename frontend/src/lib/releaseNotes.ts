@@ -7,9 +7,9 @@
  */
 export const RELEASE_NOTES = {
   driver: [] as string[],
-  admin: [
-    "SCAN PAGE: TAP OUTSIDE AREAS FOR DATE-WISE COUNTS OF THE MONTH",
-    "SHARE PDF FOR EACH DAY, OR ALL DAYS OF THE MONTH IN ONE PDF",
+  admin: [] as string[],
+  vendor: [
+    "PAST DAYS NOW SHOW ALL PARCELS STILL OUT FOR DELIVERY THAT DAY",
+    "DELIVERED AND CANCELLED SHOW WHAT WAS DONE ON THAT DAY",
   ] as string[],
-  vendor: [] as string[],
 };

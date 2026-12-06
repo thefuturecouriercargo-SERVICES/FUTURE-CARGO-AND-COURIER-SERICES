@@ -259,18 +259,15 @@ function Home() {
   }, [q]);
 
   const s = data?.summary;
-  // Today: live split — Total = out for delivery now (all days) + delivered today + cancelled today.
-  // Past days: that day's entries.
-  const isToday = day === dubaiToday();
+  // Every day (today or past): Total = out for delivery at the end of that day (all days'
+  // parcels) + delivered that day + cancelled that day.
   const live = s
-    ? isToday
-      ? {
-          out: s.outNow ?? s.pending,
-          delivered: s.liveDelivered ?? s.delivered,
-          cancelled: s.liveCancelled ?? s.cancelled,
-          amount: s.liveDeliveredAmount ?? s.deliveredAmount,
-        }
-      : { out: s.pending, delivered: s.delivered, cancelled: s.cancelled, amount: s.deliveredAmount }
+    ? {
+        out: s.outNow ?? s.pending,
+        delivered: s.liveDelivered ?? s.delivered,
+        cancelled: s.liveCancelled ?? s.cancelled,
+        amount: s.liveDeliveredAmount ?? s.deliveredAmount,
+      }
     : null;
   const tiles =
     s && live
