@@ -501,12 +501,9 @@ const FuelCard = forwardRef<HTMLDivElement, { date: string; rows: FuelRow[] }>(f
           <tbody>
             {rows.map((r) => (
               <tr key={r.id} style={{ borderBottom: "1px solid #18213A" }}>
-                <td style={{ padding: "7px 4px", fontWeight: 600 }}>
-                  {r.name.toUpperCase()}
-                  {r.flags.length > 0 && <div style={{ fontSize: 9, color: "#F5B544", fontWeight: 600, marginTop: 2 }}>{r.flags.join(" · ")}</div>}
-                </td>
+                <td style={{ padding: "7px 4px", fontWeight: 600 }}>{r.name.toUpperCase()}</td>
                 <td style={{ ...cell, color: "#9AA5BA" }}>{r.startKm ?? "—"}</td>
-                <td style={{ ...cell, color: r.endKm == null && r.startKm != null ? "#F87171" : "#9AA5BA" }}>{r.endKm ?? (r.startKm != null ? "NOT ENDED" : "—")}</td>
+                <td style={{ ...cell, color: "#9AA5BA" }}>{r.endKm ?? "—"}</td>
                 <td style={{ ...cell, color: "#60A5FA", fontWeight: 700 }}>{r.km != null ? r.km : "—"}</td>
                 <td style={{ ...cell, color: "#D4AF5A", fontWeight: 700 }}>{aed(r.fuelAmount)}</td>
                 <td style={cell}>{r.fuelLitres ? aed(r.fuelLitres) : "—"}</td>
