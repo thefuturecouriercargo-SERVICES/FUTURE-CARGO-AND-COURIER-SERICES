@@ -6,10 +6,10 @@
  * items per list. Leave a list empty to show only "bugs cleared".
  */
 export const RELEASE_NOTES = {
-  driver: [
-    "HISTORY: FILTER EACH DAY BY DELIVERED, CASH, BANK, CANCELLED, PENDING",
-    "HISTORY: TOTAL CN AND TOTAL AED OF THE FILTER SHOWN ON TOP",
+  driver: [] as string[],
+  admin: [
+    "DAILY REPORT SHARE NOW SENDS A 2ND IMAGE: FUEL & KM OF EACH DRIVER",
+    "SHOWS START / END KM, KM DRIVEN, FUEL AED, LITRES AND KM PER DELIVERY",
   ] as string[],
-  admin: [] as string[],
   vendor: [] as string[],
 };

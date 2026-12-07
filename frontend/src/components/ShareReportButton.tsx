@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useRef, useState } from "react";
+import { forwardRef, useMemo, useRef, useState } from "react";
 import { toast } from "@/components/ui/Feedback";
 import { apiFetch } from "@/lib/api";
 import { fmtDateLong } from "@/lib/format";
@@ -160,6 +160,53 @@ function recordLine(p: Props, qualified: ShareDriverRow[]): string | undefined {
   return pbLine ?? teamLine;
 }
 
+/** One driver's fuel & KM line for the day (second shared image). */
+interface FuelRow {
+  id: string;
+  name: string;
+  startKm: number | null;
+  endKm: number | null;
+  km: number | null;
+  deliveries: number;
+  fuelAmount: number;
+  fuelLitres: number;
+  flags: string[];
+}
+
+type KmReport = {
+  drivers: {
+    id: string;
+    name: string;
+    days: { date: string; startKm: number; endKm: number | null; km: number | null; deliveries: number; flags: string[] }[];
+    fuel: { date: string; amount: number; litres: number | null }[];
+  }[];
+};
+
+/** Each driver's Start/End KM and fuel for one day, from the KM & Fuel report. */
+async function loadFuelRows(day: string): Promise<FuelRow[]> {
+  const r = await apiFetch<KmReport>("/km/report", { query: { month: day.slice(0, 7) } });
+  return r.drivers
+    .map((d) => {
+      const log = d.days.find((x) => x.date === day);
+      const fuel = d.fuel.filter((f) => f.date === day);
+      return {
+        id: d.id,
+        name: d.name,
+        startKm: log?.startKm ?? null,
+        endKm: log?.endKm ?? null,
+        km: log?.km ?? null,
+        deliveries: log?.deliveries ?? 0,
+        fuelAmount: Math.round(fuel.reduce((s, f) => s + f.amount, 0) * 100) / 100,
+        fuelLitres: Math.round(fuel.reduce((s, f) => s + (f.litres ?? 0), 0) * 100) / 100,
+        flags: log?.flags ?? [],
+      };
+    })
+    .filter((x) => x.startKm != null || x.fuelAmount > 0)
+    .sort((a, b) => (b.km ?? -1) - (a.km ?? -1) || a.name.localeCompare(b.name));
+}
+
+const nextPaint = () => new Promise<void>((res) => requestAnimationFrame(() => requestAnimationFrame(() => res())));
+
 /**
  * "Share daily report": draws a branded summary card, turns it into a PNG and
  * opens the phone's share sheet (WhatsApp etc.). Where sharing files isn't
@@ -168,7 +215,10 @@ function recordLine(p: Props, qualified: ShareDriverRow[]): string | undefined {
  */
 export default function ShareReportButton(p: Props) {
   const cardRef = useRef<HTMLDivElement>(null);
+  const fuelRef = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
+  const [fuelRows, setFuelRows] = useState<FuelRow[] | null>(null);
+  const singleDay = /^\d{4}-\d{2}-\d{2}$/.test(p.date);
   const total = p.delivered + p.pending + p.transferred + p.cancelled;
   const pct = (n: number) => (total > 0 ? (n / total) * 100 : 0);
 
@@ -186,35 +236,63 @@ export default function ShareReportButton(p: Props) {
     try {
       const { toBlob } = await import("html-to-image");
       const opts = { pixelRatio: 2, cacheBust: true, backgroundColor: "#070B16" };
-      let blob: Blob | null = null;
-      try {
-        blob = await toBlob(cardRef.current, opts);
-      } catch {
-        // Cross-origin font CSS can block embedding — fall back to system fonts.
-        blob = await toBlob(cardRef.current, { ...opts, skipFonts: true });
-      }
+      const draw = async (el: HTMLElement) => {
+        try {
+          return await toBlob(el, opts);
+        } catch {
+          // Cross-origin font CSS can block embedding — fall back to system fonts.
+          return await toBlob(el, { ...opts, skipFonts: true });
+        }
+      };
+      const blob = await draw(cardRef.current);
       if (!blob) throw new Error("Could not draw the report image");
       const file = new File([blob], `future-courier-${p.date}.png`, { type: "image/png" });
+
+      // Second image: each driver's fuel & KM for the day (skipped if it can't load).
+      const files = [file];
+      if (singleDay) {
+        try {
+          const rows = await loadFuelRows(p.date);
+          if (rows.length) {
+            setFuelRows(rows);
+            await nextPaint();
+            const fb = fuelRef.current ? await draw(fuelRef.current) : null;
+            if (fb) files.push(new File([fb], `future-courier-fuel-${p.date}.png`, { type: "image/png" }));
+          }
+        } catch {
+          toast("Fuel details not added", "error", "Could not load KM & fuel for this day — sharing the report only.");
+        }
+      }
 
       // Clears the "share daily report" reminder for this day.
       const markDone = () => {
         if (/^\d{4}-\d{2}-\d{2}$/.test(p.date)) apiFetch("/share-tasks/done", { method: "POST", body: { task: "DAILY_REPORT", day: p.date, auto: true } }).catch(() => undefined);
       };
       const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean };
-      if (nav.canShare && nav.canShare({ files: [file] })) {
+      if (nav.canShare && nav.canShare({ files })) {
+        await nav.share({ files, title: text, text });
+        markDone();
+        return;
+      }
+      if (files.length > 1 && nav.canShare && nav.canShare({ files: [file] })) {
+        // Phone can't send two images at once — send the report only.
         await nav.share({ files: [file], title: text, text });
         markDone();
         return;
       }
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = file.name;
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(url), 5000);
+      files.forEach((f, i) => {
+        const url = URL.createObjectURL(f);
+        setTimeout(() => {
+          const a = document.createElement("a");
+          a.href = url;
+          a.download = f.name;
+          a.click();
+          setTimeout(() => URL.revokeObjectURL(url), 5000);
+        }, i * 400);
+      });
       window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, "_blank", "noopener,noreferrer");
       markDone();
-      toast("Report image downloaded", "success", "Attach it in WhatsApp — the chat opened with the text summary.");
+      toast(files.length > 1 ? "Report and fuel images downloaded" : "Report image downloaded", "success", "Attach them in WhatsApp — the chat opened with the text summary.");
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") return; // share sheet closed
       toast("Could not make the report image", "error", err instanceof Error ? err.message : String(err));
@@ -367,6 +445,82 @@ export default function ShareReportButton(p: Props) {
           </div>
         </div>
       </div>
+      {/* Off-screen fuel & KM card — the second shared image. */}
+      {fuelRows && fuelRows.length > 0 && (
+        <div aria-hidden style={{ position: "fixed", left: -10000, top: 0, pointerEvents: "none" }}>
+          <FuelCard ref={fuelRef} date={p.date} rows={fuelRows} />
+        </div>
+      )}
     </>
   );
 }
+
+const FuelCard = forwardRef<HTMLDivElement, { date: string; rows: FuelRow[] }>(function FuelCard({ date, rows }, ref) {
+  const totKm = rows.reduce((s, r) => s + (r.km != null && r.km >= 0 ? r.km : 0), 0);
+  const totAed = rows.reduce((s, r) => s + r.fuelAmount, 0);
+  const totL = rows.reduce((s, r) => s + r.fuelLitres, 0);
+  const totDel = rows.reduce((s, r) => s + r.deliveries, 0);
+  const aed = (n: number) => (n ? (Math.round(n * 100) / 100).toLocaleString("en-US", { maximumFractionDigits: 2 }) : "—");
+  const cell = { padding: "7px 4px", textAlign: "right" as const, whiteSpace: "nowrap" as const };
+  return (
+    <div ref={ref} style={{ width: 460, padding: 26, background: "#0A1020", border: "1px solid #3A3220", borderRadius: 24, color: "#E8ECF4", fontFamily: "Inter, Arial, sans-serif", lineHeight: 1.3, display: "flex", flexDirection: "column", gap: 16 }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+          <div style={{ width: 42, height: 42, borderRadius: 12, background: "#FFFFFF", overflow: "hidden", flexShrink: 0 }}><img src="/fc-logo-mark.png" alt="" width={42} height={42} style={{ width: 42, height: 42, objectFit: "contain", display: "block" }} /></div>
+          <div style={{ display: "flex", flexDirection: "column" }}>
+            <span style={{ whiteSpace: "nowrap", lineHeight: 1.2, fontSize: 17, fontWeight: 700 }}>FUTURE COURIER</span>
+            <span style={{ whiteSpace: "nowrap", lineHeight: 1.2, fontSize: 10, letterSpacing: 2, color: "#D4AF5A", fontWeight: 700, marginTop: 3 }}>FUEL &amp; KM REPORT</span>
+          </div>
+        </div>
+        <span style={{ whiteSpace: "nowrap", lineHeight: 1.2, fontSize: 12, color: "#9AA5BA" }}>{prettyDate(date).toUpperCase()}</span>
+      </div>
+
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 8 }}>
+        {[
+          { label: "TOTAL KM", value: fmt(totKm), color: "#60A5FA" },
+          { label: "FUEL AED", value: aed(totAed), color: "#D4AF5A" },
+          { label: "LITRES", value: totL ? aed(totL) : "—", color: "#34D399" },
+        ].map((s) => (
+          <div key={s.label} style={{ background: "#111827", borderRadius: 12, padding: "10px 10px", display: "flex", flexDirection: "column", gap: 2 }}>
+            <span style={{ fontSize: 10, color: s.color, fontWeight: 700, letterSpacing: 1 }}>{s.label}</span>
+            <span style={{ fontSize: 22, fontWeight: 700 }}>{s.value}</span>
+          </div>
+        ))}
+      </div>
+
+      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        <span style={{ fontSize: 11, letterSpacing: 2, color: "#D4AF5A", fontWeight: 700 }}>EACH DRIVER</span>
+        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12, color: "#E8ECF4" }}>
+          <thead>
+            <tr style={{ color: "#9AA5BA", fontSize: 10, letterSpacing: 1 }}>
+              {["DRIVER", "START", "END", "KM", "FUEL", "LTR", "KM/DLV"].map((h, i) => (
+                <th key={h} style={{ textAlign: i === 0 ? "left" : "right", padding: "6px 4px", borderBottom: "1px solid #24304A", fontWeight: 600 }}>{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.id} style={{ borderBottom: "1px solid #18213A" }}>
+                <td style={{ padding: "7px 4px", fontWeight: 600 }}>
+                  {r.name.toUpperCase()}
+                  {r.flags.length > 0 && <div style={{ fontSize: 9, color: "#F5B544", fontWeight: 600, marginTop: 2 }}>{r.flags.join(" · ")}</div>}
+                </td>
+                <td style={{ ...cell, color: "#9AA5BA" }}>{r.startKm ?? "—"}</td>
+                <td style={{ ...cell, color: r.endKm == null && r.startKm != null ? "#F87171" : "#9AA5BA" }}>{r.endKm ?? (r.startKm != null ? "NOT ENDED" : "—")}</td>
+                <td style={{ ...cell, color: "#60A5FA", fontWeight: 700 }}>{r.km != null ? r.km : "—"}</td>
+                <td style={{ ...cell, color: "#D4AF5A", fontWeight: 700 }}>{aed(r.fuelAmount)}</td>
+                <td style={cell}>{r.fuelLitres ? aed(r.fuelLitres) : "—"}</td>
+                <td style={cell}>{r.km != null && r.km >= 0 && r.deliveries ? (Math.round((r.km / r.deliveries) * 10) / 10).toFixed(1) : "—"}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+
+      <div style={{ display: "flex", justifyContent: "space-between", fontSize: 11, color: "#6F7B93" }}>
+        <span style={{ whiteSpace: "nowrap", lineHeight: 1.2 }}>THE FUTURE COURIER SERVICE L.L.C</span>
+        <span style={{ whiteSpace: "nowrap", lineHeight: 1.2 }}>{fmt(totDel)} DELIVERED</span>
+      </div>
+    </div>
+  );
+});
