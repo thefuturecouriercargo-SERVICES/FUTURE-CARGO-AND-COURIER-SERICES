@@ -212,9 +212,10 @@ const groupEmirate = (o: Order, area: string) => {
 
 type AreaGroup = { key: string; area: string; emirate: string; orders: Order[] };
 
-/** Group parcels by emirate + area; the driver's saved route order wins, then biggest area first.
+/** Group parcels by emirate + area in the standard route order (same on every phone), then
+ *  apply today's press-and-hold priority pins (area key → number). Pins reset every day.
  *  Inside an area, parcels follow the driver's dragged order (parcelOrder), new ones at the end. */
-function groupByArea(list: Order[], savedOrder: string[], parcelOrder: string[] = []): AreaGroup[] {
+function groupByArea(list: Order[], pins: Record<string, number> = {}, parcelOrder: string[] = []): AreaGroup[] {
   const map = new Map<string, AreaGroup>();
   for (const o of list) {
     const area = areaOf(o);
@@ -225,21 +226,29 @@ function groupByArea(list: Order[], savedOrder: string[], parcelOrder: string[] 
     map.set(key, g);
   }
   const rank = (k: string) => {
-    const i = savedOrder.indexOf(k);
-    if (i >= 0) return i;
     // By area name too, so a parcel saved with emirate "OTHER" still follows the route.
     let d = DEFAULT_AREA_ROUTE.indexOf(k);
     if (d < 0) d = DEFAULT_AREA_ROUTE.findIndex((r) => r.endsWith(`|${k.split("|")[1]}`));
-    return d >= 0 ? savedOrder.length + d : Number.MAX_SAFE_INTEGER;
+    return d >= 0 ? d : Number.MAX_SAFE_INTEGER;
   };
   const pRank = (id: string) => {
     const i = parcelOrder.indexOf(id);
     return i < 0 ? Number.MAX_SAFE_INTEGER : i;
   };
   for (const g of map.values()) g.orders = g.orders.map((o, i) => ({ o, i })).sort((a, b) => pRank(a.o.id) - pRank(b.o.id) || a.i - b.i).map((x) => x.o);
-  return Array.from(map.values()).sort(
+  const groups = Array.from(map.values()).sort(
     (a, b) => rank(a.key) - rank(b.key) || a.emirate.localeCompare(b.emirate) || b.orders.length - a.orders.length || a.area.localeCompare(b.area)
   );
+  // Pinned areas: lowest number placed first, each at its chosen number.
+  const pinned = Object.entries(pins)
+    .filter(([k]) => map.has(k))
+    .sort((a, b) => a[1] - b[1]);
+  for (const [k, pos] of pinned) {
+    const i = groups.findIndex((g) => g.key === k);
+    const [g] = groups.splice(i, 1);
+    groups.splice(Math.max(0, Math.min(pos - 1, groups.length)), 0, g);
+  }
+  return groups;
 }
 
 export default function DriverPortalPage() {
@@ -609,14 +618,19 @@ export default function DriverPortalPage() {
   const areaFiltered = useMemo(() => (areaFilter ? areaBase.filter((o) => areaOf(o) === areaFilter) : areaBase), [areaBase, areaFilter]);
 
   // Area view: group the driver's parcels by emirate + area (from the address), biggest area first.
-  const [areaOrder, setAreaOrder] = useState<string[]>([]);
+  // Press-and-hold priority pins for TODAY only (area key → number). Everything else follows the
+  // standard route, so every phone shows the same order. Old full saved orders are dropped.
+  const [areaPins, setAreaPins] = useState<Record<string, number>>({});
   useEffect(() => {
     try {
-      setAreaOrder(JSON.parse(localStorage.getItem("driverAreaOrder") || "[]"));
+      localStorage.removeItem("driverAreaOrder");
+      const saved = JSON.parse(localStorage.getItem("driverAreaPins") || "null");
+      if (saved && saved.date === date && saved.pins) setAreaPins(saved.pins);
+      else localStorage.removeItem("driverAreaPins");
     } catch {
       /* ignore */
     }
-  }, []);
+  }, [date]);
   // Driver's own delivery order of parcels inside each area (drag ⠿ to change, saved on this phone).
   const [parcelOrder, setParcelOrder] = useState<string[]>([]);
   useEffect(() => {
@@ -626,7 +640,7 @@ export default function DriverPortalPage() {
       /* ignore */
     }
   }, []);
-  const areaGroups = useMemo(() => groupByArea(areaFiltered, areaOrder, parcelOrder), [areaFiltered, areaOrder, parcelOrder]);
+  const areaGroups = useMemo(() => groupByArea(areaFiltered, areaPins, parcelOrder), [areaFiltered, areaPins, parcelOrder]);
   // Area cards (A1): one card per area; tap to open its parcels. Progress counts the whole day.
   const [openAreaKey, setOpenAreaKey] = useState<string | null | undefined>(undefined);
   // Scroll feel on Deliveries / By Area / History: the counter box leans with the
@@ -781,12 +795,13 @@ export default function DriverPortalPage() {
   /** Move an area up/down in the driver's route order (saved on this phone). */
   /** Press-and-hold an area card → pick its priority number (1 = deliver first). */
   function setAreaPosition(key: string, pos: number) {
-    const shown = areaGroups.map((g) => g.key).filter((k) => k !== key);
-    shown.splice(Math.max(0, Math.min(pos - 1, shown.length)), 0, key);
-    const keys = [...shown, ...areaOrder.filter((k) => !shown.includes(k))];
-    setAreaOrder(keys);
+    // Only this area is pinned; another area pinned at the same number gives way.
+    const next: Record<string, number> = {};
+    for (const [k, p] of Object.entries(areaPins)) if (k !== key && p !== pos) next[k] = p;
+    next[key] = pos;
+    setAreaPins(next);
     try {
-      localStorage.setItem("driverAreaOrder", JSON.stringify(keys));
+      localStorage.setItem("driverAreaPins", JSON.stringify({ date, pins: next }));
     } catch {
       /* ignore */
     }
