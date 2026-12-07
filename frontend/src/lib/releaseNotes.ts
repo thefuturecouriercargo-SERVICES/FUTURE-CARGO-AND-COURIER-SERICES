@@ -7,8 +7,10 @@
  */
 export const RELEASE_NOTES = {
   driver: [
-    "SCROLL EFFECT REMOVED: PAGES NOW SCROLL NORMALLY",
+    "BY AREA: KHALIFA UNIVERSITY NOW SHOWS UNDER AL MUSHRIF",
   ] as string[],
-  admin: [] as string[],
+  admin: [
+    "KHALIFA UNIVERSITY ADDRESSES NOW GO UNDER AL MUSHRIF (NOT KHALIFA STREET)",
+  ] as string[],
   vendor: [] as string[],
 };

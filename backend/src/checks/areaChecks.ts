@@ -29,6 +29,10 @@ type Case = {
 };
 
 const CASES: Case[] = [
+  // Abu Dhabi
+  { address: "Khalifa University, Abu Dhabi", picked: "ABU DHABI", area: "AL MUSHRIF", why: "Khalifa University shown under Khalifa Street (7 Dec 2026)" },
+  { address: "khalifa university main campus", picked: "ABU DHABI", area: "AL MUSHRIF", why: "Khalifa University shown under Khalifa Street" },
+  { address: "Khalifa Street, near Etisalat building", picked: "ABU DHABI", area: "KHALIFA STREET", why: "Khalifa Street must still be Khalifa Street" },
   // Sharjah
   { address: "RAMEZ MALL NEAR CRICKET STADIUM SHARJAH, AL ANSARI EXCHANGE INSIDE, SHARJAH, SHARJAH", picked: "SHARJAH", area: "INDUSTRIAL AREA 5", emirate: "SHARJAH", why: "CN 21774 shown under Al Nahda (DXB)" },
   { address: "near cricket stadium", picked: "SHARJAH", notArea: "AL NAHDA (DXB)", why: "'stadium' read as Al Nahda Dubai" },
