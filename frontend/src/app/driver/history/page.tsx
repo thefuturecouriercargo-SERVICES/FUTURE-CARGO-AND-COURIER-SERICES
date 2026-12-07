@@ -43,6 +43,7 @@ export default function DriverHistoryPage() {
   const [expandedDate, setExpandedDate] = useState<string | null>(null);
   const [dayDetail, setDayDetail] = useState<Order[] | null>(null);
   const [detailLoading, setDetailLoading] = useState(false);
+  const [dayFilter, setDayFilter] = useState<DayFilter>("ALL");
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -68,6 +69,7 @@ export default function DriverHistoryPage() {
       return;
     }
     setExpandedDate(date);
+    setDayFilter("ALL");
     setDetailLoading(true);
     setDayDetail(null);
     try {
@@ -175,7 +177,34 @@ export default function DriverHistoryPage() {
                       {detailLoading ? (
                         <p className="text-center text-[11px] text-ink-soft">LOADING…</p>
                       ) : dayDetail && dayDetail.length > 0 ? (
-                        dayDetail.map((o) => (
+                        <>
+                          <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
+                            {FILTERS.map((f) => {
+                              const n = dayDetail.filter((o) => matchesFilter(o, f)).length;
+                              if (f !== "ALL" && n === 0) return null;
+                              const on = dayFilter === f;
+                              return (
+                                <button
+                                  key={f}
+                                  type="button"
+                                  onClick={() => setDayFilter(f)}
+                                  className={`shrink-0 rounded-full px-3 py-1.5 text-[10.5px] font-bold tracking-wide ring-1 active:scale-95 ${on ? "bg-navy text-white ring-navy" : "bg-white text-navy ring-line"}`}
+                                >
+                                  {f} <span className={on ? "text-[#F3D58E]" : "text-ink-soft"}>{n}</span>
+                                </button>
+                              );
+                            })}
+                          </div>
+                          {(() => {
+                            const shown = dayDetail.filter((o) => matchesFilter(o, dayFilter));
+                            const sum = shown.reduce((a, o) => a + (Number(o.total) || 0), 0);
+                            return (
+                              <>
+                                <div className="flex justify-between px-1 text-[10.5px] font-bold text-ink-soft">
+                                  <span>{shown.length} CN</span>
+                                  <span>AED <b className="text-navy">{fmtNumber(sum)}</b></span>
+                                </div>
+                                {shown.map((o) => (
                           <div key={o.id} className={`flex items-center justify-between gap-2 rounded-xl border-l-4 bg-white p-2.5 ring-1 ring-line ${statusBorderClass(o.status)}`}>
                             <div className="min-w-0">
                               <div className="truncate text-[12px] font-bold text-navy">CN {o.cnNo} <span className="font-normal text-ink-soft">· {o.brandName}</span></div>
@@ -185,7 +214,11 @@ export default function DriverHistoryPage() {
                             </div>
                             <span className={`stamp shrink-0 ${statusStampClass(o.status)}`}>{o.status}</span>
                           </div>
-                        ))
+                                ))}
+                              </>
+                            );
+                          })()}
+                        </>
                       ) : (
                         <p className="text-center text-[11px] text-ink-soft">NO CONSIGNMENTS FOR THIS DAY</p>
                       )}
@@ -199,6 +232,15 @@ export default function DriverHistoryPage() {
       )}
     </div>
   );
+}
+
+type DayFilter = "ALL" | "DELIVERED" | "CASH" | "BANK" | "CANCELLED" | "PENDING" | "TRANSFERRED";
+const FILTERS: DayFilter[] = ["ALL", "DELIVERED", "CASH", "BANK", "CANCELLED", "PENDING", "TRANSFERRED"];
+/** CASH / BANK = delivered parcels paid that way. */
+function matchesFilter(o: Order, f: DayFilter) {
+  if (f === "ALL") return true;
+  if (f === "CASH" || f === "BANK") return o.status === "DELIVERED" && String(o.payment ?? "").toUpperCase() === f;
+  return o.status === f;
 }
 
 function MiniStat({ label, value }: { label: string; value: number }) {

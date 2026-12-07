@@ -7,10 +7,9 @@
  */
 export const RELEASE_NOTES = {
   driver: [
-    "BY AREA: KHALIFA UNIVERSITY AND AL JAZEERA CLUB NOW UNDER AL MUSHRIF",
+    "HISTORY: FILTER EACH DAY BY DELIVERED, CASH, BANK, CANCELLED, PENDING",
+    "HISTORY: CN COUNT AND AED TOTAL FOR THE CHOSEN FILTER",
   ] as string[],
-  admin: [
-    "KHALIFA UNIVERSITY AND AL JAZEERA CLUB ADDRESSES NOW GO UNDER AL MUSHRIF",
-  ] as string[],
+  admin: [] as string[],
   vendor: [] as string[],
 };
