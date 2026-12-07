@@ -643,72 +643,9 @@ export default function DriverPortalPage() {
   const areaGroups = useMemo(() => groupByArea(areaFiltered, areaPins, parcelOrder), [areaFiltered, areaPins, parcelOrder]);
   // Area cards (A1): one card per area; tap to open its parcels. Progress counts the whole day.
   const [openAreaKey, setOpenAreaKey] = useState<string | null | undefined>(undefined);
-  // Scroll feel on Deliveries / By Area / History: the counter box leans with the
-  // scroll speed, and the cards "breathe" (owner's pick #5, 6 Dec 2026) — cards
-  // near the middle of the screen stay full size while the rest shrink a little
-  // with scroll speed, then settle back when scrolling stops.
+  // No scroll effects on driver pages (owner removed the lean + card "breathe", 7 Dec 2026).
   const counterRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (view !== "list" && view !== "area" && view !== "history") return;
-    if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
-    let last = window.scrollY;
-    let v = 0;
-    let raf = 0;
-    let cards: HTMLElement[] = [];
-    const findCards = () => {
-      const el = contentRef.current;
-      if (!el) return [];
-      // Top-level white cards only (not boxes inside a card).
-      return Array.from(el.querySelectorAll<HTMLElement>(".rounded-2xl")).filter((e) => !e.parentElement?.closest(".rounded-2xl"));
-    };
-    const clearCards = () => {
-      for (const e of cards) e.style.transform = "";
-      cards = [];
-    };
-    const tick = () => {
-      const cur = window.scrollY;
-      v = v * 0.85 + (cur - last) * 0.15;
-      last = cur;
-      const c = counterRef.current;
-      if (Math.abs(v) > 0.05) {
-        if (c) c.style.transform = `perspective(400px) rotateX(${Math.max(-14, Math.min(14, v * 0.6)).toFixed(1)}deg)`;
-        const el = contentRef.current;
-        // Never transform while a pop-up (fixed) is open or a parcel is being dragged.
-        if (el && !el.querySelector(".fixed") && !dragRef.current) {
-          if (cards.length === 0) cards = findCards();
-          const h = window.innerHeight;
-          const sp = Math.min(1, Math.abs(v) / 14);
-          for (const e of cards) {
-            const r = e.getBoundingClientRect();
-            if (r.bottom < -50 || r.top > h + 50) {
-              if (e.style.transform) e.style.transform = "";
-              continue;
-            }
-            const d = Math.abs((r.top + r.height / 2) / h - 0.55);
-            const sc = 1 - sp * Math.min(0.12, d * 0.22);
-            e.style.transform = sc < 0.999 ? `scale(${sc.toFixed(3)})` : "";
-          }
-        } else clearCards();
-        raf = requestAnimationFrame(tick);
-      } else {
-        v = 0;
-        if (c) c.style.transform = "";
-        clearCards();
-        raf = 0;
-      }
-    };
-    const onScroll = () => {
-      if (!raf) raf = requestAnimationFrame(tick);
-    };
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => {
-      window.removeEventListener("scroll", onScroll);
-      if (raf) cancelAnimationFrame(raf);
-      clearCards();
-      if (counterRef.current) counterRef.current.style.transform = "";
-    };
-  }, [view]);
   const [priorityPick, setPriorityPick] = useState<AreaGroup | null>(null);
   const holdRef = useRef<{ t: ReturnType<typeof setTimeout> | null; fired: boolean; x: number; y: number }>({ t: null, fired: false, x: 0, y: 0 });
   const areaProgress = useMemo(() => {
@@ -1526,7 +1463,7 @@ export default function DriverPortalPage() {
         return (
           <div className="sticky top-0 z-30 -mx-4 mb-3 bg-paper/95 px-4 pb-2 pt-1 backdrop-blur">
             <div className="flex items-stretch gap-2">
-              <div ref={counterRef} className="min-w-0 flex-1" style={{ transformOrigin: "50% 0", willChange: "transform" }}>
+              <div ref={counterRef} className="min-w-0 flex-1">
                 <div key={kmLocked && (view === "list" || view === "area") ? "km" : raceShown ? "race" : "count"} className={`flip-in ${kmLocked && km && (view === "list" || view === "area") ? "h-full" : "h-[82px]"}`}>
                   {kmLocked && km && (view === "list" || view === "area") ? (
                     <KmStartCover km={km} onStart={() => setKmSheet(true)} />

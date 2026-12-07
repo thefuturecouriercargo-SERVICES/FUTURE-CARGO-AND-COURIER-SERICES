@@ -6,9 +6,9 @@
  * items per list. Leave a list empty to show only "bugs cleared".
  */
 export const RELEASE_NOTES = {
-  driver: [] as string[],
-  admin: [
-    "AGENT REPORT UPLOAD NOW READS THE NEW SHIPMENT ORDER EXCEL (RTO)",
+  driver: [
+    "SCROLL EFFECT REMOVED: PAGES NOW SCROLL NORMALLY",
   ] as string[],
+  admin: [] as string[],
   vendor: [] as string[],
 };
