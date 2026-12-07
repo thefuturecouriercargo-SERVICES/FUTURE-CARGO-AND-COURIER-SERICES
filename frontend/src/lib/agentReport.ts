@@ -88,13 +88,21 @@ function rowsFromTable(table: unknown[][], sheet: string, file: File, source: "e
       const find = (...keys: string[]) => low.findIndex((h) => keys.some((k) => h.includes(k)));
       // Tracking column: older sheets say AWB / Tracking, the "Shipment Summary" says "Shipment ID",
       // the "Shipment Order" CSV just says "ID".
-      let tracking = find("awb", "tracking", "cn no", "consignment", "shipment id", "shipment no", "shipment #");
-      if (tracking <= 0) tracking = low.findIndex((h, i) => i > 0 && (h === "id" || h === "cn" || h === "shipment"));
-      const status = find("status");
+      // A plain "ID" column wins (the "Shipment Order" Excel/CSV), and a "Manual AWB No" column
+      // (usually empty) never counts as the tracking number.
+      let tracking = low.findIndex((h, i) => i > 0 && (h === "id" || h === "cn" || h === "shipment"));
+      if (tracking <= 0)
+        tracking = low.findIndex(
+          (h, i) => i > 0 && !/manual|order id|ecommerce/.test(h) && ["awb", "tracking", "cn no", "consignment", "shipment id", "shipment no", "shipment #"].some((k) => h.includes(k))
+        );
+      // The parcel's own "Status" column first — not "Last Forward Status", "Pickup Status"…
+      let status = low.findIndex((h, i) => i > 0 && h === "status");
+      if (status <= 0) status = find("status");
       if (tracking > 0 && status > 0) {
         // Delivered date: prefer a delivery/status date column, else any "date" column —
         // but never the booking/pickup date (that is when it was sent, not delivered).
-        let date = find("deliver date", "delivered date", "delivery date", "delivered on", "status date", "last update", "updated");
+        let date = find("rto date");
+        if (date <= 0) date = find("deliver date", "delivered date", "delivery date", "delivered on", "status date", "last update", "updated");
         if (date <= 0 || !low[date].includes("date") && !low[date].includes("updat"))
           date = low.findIndex((h) => h.includes("date") && !/book|pick|creat|order/.test(h));
         // Customer's emirate: "Receiver Emirate", not "Sender Emirate".
@@ -107,7 +115,7 @@ function rowsFromTable(table: unknown[][], sheet: string, file: File, source: "e
       }
       continue;
     }
-    const tracking = vals[cols.tracking] ?? "";
+    const tracking = (vals[cols.tracking] ?? "").replace(/\.0+$/, "");
     const status = vals[cols.status] ?? "";
     if (!/\d{3,}/.test(tracking) || !status) continue;
     out.push({

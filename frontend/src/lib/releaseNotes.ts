@@ -6,10 +6,9 @@
  * items per list. Leave a list empty to show only "bugs cleared".
  */
 export const RELEASE_NOTES = {
-  driver: [
-    "BY AREA: SAME ROUTE ORDER ON EVERY PHONE (IPHONE AND ANDROID)",
-    "PRESS-AND-HOLD PRIORITY NOW RESETS EACH DAY",
+  driver: [] as string[],
+  admin: [
+    "AGENT REPORT UPLOAD NOW READS THE NEW SHIPMENT ORDER EXCEL (RTO)",
   ] as string[],
-  admin: [] as string[],
   vendor: [] as string[],
 };
