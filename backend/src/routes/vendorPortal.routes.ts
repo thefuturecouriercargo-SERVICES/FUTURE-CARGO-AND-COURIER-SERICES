@@ -425,7 +425,6 @@ router.get(
           cnNo: true,
           status: true,
           rejectReason: true,
-          createdAt: true,
           ...PORTAL_BOOKING_SELECT,
           order: { select: { status: true, total: true, deliveryCharge: true, emirate: true, remarks: true } },
         },
