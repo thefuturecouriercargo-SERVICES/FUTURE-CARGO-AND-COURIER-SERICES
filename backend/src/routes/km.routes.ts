@@ -282,9 +282,11 @@ router.get(
   asyncHandler(async (req, res) => {
     const { start, end } = monthRange(req.query.month as string | undefined);
     const prevDay = new Date(start.getTime() - 10 * 24 * 60 * 60 * 1000); // earlier days only to check the first gap
-    const [logs, fuel, delivered, users] = await Promise.all([
+    const [logs, fuel, fuelExp, delivered, users] = await Promise.all([
       prisma.kmLog.findMany({ where: { date: { gte: prevDay, lte: end } }, orderBy: [{ employeeId: "asc" }, { date: "asc" }] }),
       prisma.fuelLog.findMany({ where: { date: { gte: start, lte: end } }, orderBy: { createdAt: "asc" } }),
+      // Fuel money comes from the expenses list — driver bill photos AND admin-added fuel.
+      prisma.expenseEntry.findMany({ where: { date: { gte: start, lte: end }, category: "FUEL", employeeId: { not: null } }, select: { employeeId: true, date: true, amount: true } }),
       prisma.order.groupBy({ by: ["employeeId", "date"], where: { date: { gte: start, lte: end }, status: "DELIVERED" }, _count: { _all: true } }),
       prisma.user.findMany({ where: { OR: [{ role: "DRIVER", active: true, isAgent: false, OR: [{ kmTracking: true }, { kmTracking: null }] }, { kmLogs: { some: { date: { gte: start, lte: end } } } }] }, select: { id: true, name: true, kmTracking: true } }),
     ]);
@@ -294,6 +296,15 @@ router.get(
     const drivers = users.map((u) => {
       const mine = logs.filter((l) => l.employeeId === u.id);
       const myFuel = fuel.filter((f) => f.employeeId === u.id);
+      const myFuelExp = fuelExp.filter((f) => f.employeeId === u.id);
+      const dayKey = (d: Date) => d.toISOString().slice(0, 10);
+      const fuelDays = [...new Set([...myFuelExp.map((f) => dayKey(f.date)), ...myFuel.map((f) => dayKey(f.date))])].sort();
+      const fuelByDay = fuelDays.map((date) => ({
+        date,
+        amount: Math.round(myFuelExp.filter((f) => dayKey(f.date) === date).reduce((s, f) => s + f.amount, 0) * 100) / 100,
+        litres: Math.round(myFuel.filter((f) => dayKey(f.date) === date).reduce((s, f) => s + (f.litres ?? 0), 0) * 100) / 100,
+        count: myFuelExp.filter((f) => dayKey(f.date) === date).length,
+      }));
       // The driver's usual day (median of normal, properly ended days) — to catch odd
       // lengths, mainly on End-missed days whose End came from next morning's Start.
       const normal = mine
@@ -308,7 +319,7 @@ router.get(
           const ds = l.date.toISOString().slice(0, 10);
           const km = l.endKm != null ? l.endKm - l.startKm : null;
           const deliveries = delMap.get(key(u.id, l.date)) ?? 0;
-          const dayFuel = myFuel.filter((f) => f.date.getTime() === l.date.getTime());
+          const dayFuel = fuelByDay.find((f) => f.date === ds);
           const gap = prev?.endKm != null && !prev.endMissed ? Math.max(0, l.startKm - prev.endKm) : 0;
           const flags = flagsFor(l, prev);
           if (km != null && km >= 0 && km <= MAX_DAY_KM && usual != null && km > usual * UNUSUAL_FACTOR && km - usual > 50) {
@@ -325,8 +336,8 @@ router.get(
             gapKm: gap > GAP_ALLOW ? gap : 0,
             deliveries,
             kmPerDelivery: km != null && km >= 0 && deliveries ? Math.round((km / deliveries) * 10) / 10 : null,
-            fuelAmount: dayFuel.reduce((s, f) => s + f.amount, 0),
-            fuelLitres: dayFuel.reduce((s, f) => s + (f.litres ?? 0), 0),
+            fuelAmount: dayFuel?.amount ?? 0,
+            fuelLitres: dayFuel?.litres ?? 0,
             startAt: l.startAt,
             endAt: l.endAt,
             startPhotoId: l.startPhotoId,
@@ -339,7 +350,7 @@ router.get(
       const checkDays = days.filter((d) => d.check).length;
       const gapKm = days.reduce((s, d) => s + d.gapKm, 0);
       const deliveries = days.reduce((s, d) => s + d.deliveries, 0);
-      const fuelAmount = Math.round(myFuel.reduce((s, f) => s + f.amount, 0) * 100) / 100;
+      const fuelAmount = Math.round(myFuelExp.reduce((s, f) => s + f.amount, 0) * 100) / 100;
       const fuelLitres = Math.round(myFuel.reduce((s, f) => s + (f.litres ?? 0), 0) * 100) / 100;
       const allKm = totalKm + gapKm;
       return {
@@ -362,6 +373,7 @@ router.get(
         checkDays,
         days,
         fuel: myFuel.map((f) => ({ ...f, date: f.date.toISOString().slice(0, 10) })),
+        fuelByDay,
       };
     });
     res.json({ drivers });

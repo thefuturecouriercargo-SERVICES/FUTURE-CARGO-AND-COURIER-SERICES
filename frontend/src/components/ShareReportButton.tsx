@@ -178,7 +178,7 @@ type KmReport = {
     id: string;
     name: string;
     days: { date: string; startKm: number; endKm: number | null; km: number | null; deliveries: number; flags: string[] }[];
-    fuel: { date: string; amount: number; litres: number | null }[];
+    fuelByDay?: { date: string; amount: number; litres: number; count: number }[];
   }[];
 };
 
@@ -188,7 +188,7 @@ async function loadFuelRows(day: string): Promise<FuelRow[]> {
   return r.drivers
     .map((d) => {
       const log = d.days.find((x) => x.date === day);
-      const fuel = d.fuel.filter((f) => f.date === day);
+      const fuel = d.fuelByDay?.find((f) => f.date === day);
       return {
         id: d.id,
         name: d.name,
@@ -196,8 +196,8 @@ async function loadFuelRows(day: string): Promise<FuelRow[]> {
         endKm: log?.endKm ?? null,
         km: log?.km ?? null,
         deliveries: log?.deliveries ?? 0,
-        fuelAmount: Math.round(fuel.reduce((s, f) => s + f.amount, 0) * 100) / 100,
-        fuelLitres: Math.round(fuel.reduce((s, f) => s + (f.litres ?? 0), 0) * 100) / 100,
+        fuelAmount: fuel?.amount ?? 0,
+        fuelLitres: fuel?.litres ?? 0,
         flags: log?.flags ?? [],
       };
     })

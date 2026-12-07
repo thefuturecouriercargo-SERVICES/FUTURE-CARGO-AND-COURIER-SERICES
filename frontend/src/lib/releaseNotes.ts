@@ -8,8 +8,8 @@
 export const RELEASE_NOTES = {
   driver: [] as string[],
   admin: [
-    "DAILY REPORT SHARE NOW SENDS A 2ND IMAGE: FUEL & KM OF EACH DRIVER",
-    "SHOWS START / END KM, KM DRIVEN, FUEL AED, LITRES AND KM PER DELIVERY",
+    "FUEL & KM REPORT NOW COUNTS EVERY FUEL BILL — DRIVER AND ADMIN ADDED",
+    "KM & FUEL PAGE TOTALS INCLUDE ADMIN-ADDED FUEL TOO",
   ] as string[],
   vendor: [] as string[],
 };
