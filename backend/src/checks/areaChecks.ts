@@ -30,6 +30,8 @@ type Case = {
 
 const CASES: Case[] = [
   // Abu Dhabi
+  { address: "Al Jazeera Club, Abu Dhabi", picked: "ABU DHABI", area: "AL MUSHRIF", why: "Al Jazeera Club shown as its own area (7 Dec 2026)" },
+  { address: "Al Jazira Sports Club", picked: "ABU DHABI", area: "AL MUSHRIF", why: "Al Jazira Club spelling" },
   { address: "Khalifa University, Abu Dhabi", picked: "ABU DHABI", area: "AL MUSHRIF", why: "Khalifa University shown under Khalifa Street (7 Dec 2026)" },
   { address: "khalifa university main campus", picked: "ABU DHABI", area: "AL MUSHRIF", why: "Khalifa University shown under Khalifa Street" },
   { address: "Khalifa Street, near Etisalat building", picked: "ABU DHABI", area: "KHALIFA STREET", why: "Khalifa Street must still be Khalifa Street" },
