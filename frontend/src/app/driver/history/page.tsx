@@ -178,6 +178,22 @@ export default function DriverHistoryPage() {
                         <p className="text-center text-[11px] text-ink-soft">LOADING…</p>
                       ) : dayDetail && dayDetail.length > 0 ? (
                         <>
+                          {(() => {
+                            const shown = dayDetail.filter((o) => matchesFilter(o, dayFilter));
+                            const sum = shown.reduce((a, o) => a + (Number(o.total) || 0), 0);
+                            return (
+                              <div className="flex items-center justify-between rounded-xl bg-navy px-3 py-2.5 text-white">
+                                <div>
+                                  <div className="text-[9.5px] font-bold tracking-widest text-[#F3D58E]">{dayFilter === "ALL" ? "ALL CN" : dayFilter}</div>
+                                  <div className="font-display text-xl font-extrabold leading-tight">{shown.length} <span className="text-[11px] font-bold text-white/60">CN</span></div>
+                                </div>
+                                <div className="text-right">
+                                  <div className="text-[9.5px] font-bold tracking-widest text-[#F3D58E]">TOTAL</div>
+                                  <div className="font-display text-xl font-extrabold leading-tight"><span className="text-[11px] font-bold text-white/60">AED</span> {fmtNumber(sum)}</div>
+                                </div>
+                              </div>
+                            );
+                          })()}
                           <div className="-mx-1 flex gap-1.5 overflow-x-auto px-1 pb-1 [scrollbar-width:none]">
                             {FILTERS.map((f) => {
                               const n = dayDetail.filter((o) => matchesFilter(o, f)).length;
@@ -197,13 +213,8 @@ export default function DriverHistoryPage() {
                           </div>
                           {(() => {
                             const shown = dayDetail.filter((o) => matchesFilter(o, dayFilter));
-                            const sum = shown.reduce((a, o) => a + (Number(o.total) || 0), 0);
                             return (
                               <>
-                                <div className="flex justify-between px-1 text-[10.5px] font-bold text-ink-soft">
-                                  <span>{shown.length} CN</span>
-                                  <span>AED <b className="text-navy">{fmtNumber(sum)}</b></span>
-                                </div>
                                 {shown.map((o) => (
                           <div key={o.id} className={`flex items-center justify-between gap-2 rounded-xl border-l-4 bg-white p-2.5 ring-1 ring-line ${statusBorderClass(o.status)}`}>
                             <div className="min-w-0">

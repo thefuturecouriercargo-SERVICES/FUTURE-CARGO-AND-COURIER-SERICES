@@ -8,7 +8,7 @@
 export const RELEASE_NOTES = {
   driver: [
     "HISTORY: FILTER EACH DAY BY DELIVERED, CASH, BANK, CANCELLED, PENDING",
-    "HISTORY: CN COUNT AND AED TOTAL FOR THE CHOSEN FILTER",
+    "HISTORY: TOTAL CN AND TOTAL AED OF THE FILTER SHOWN ON TOP",
   ] as string[],
   admin: [] as string[],
   vendor: [] as string[],
