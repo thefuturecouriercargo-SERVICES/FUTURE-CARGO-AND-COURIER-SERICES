@@ -72,6 +72,25 @@ router.get(
   })
 );
 
+/** Next payroll month, "2026-12" -> "2027-01". */
+function nextMonth(month: string): string {
+  const [y, m] = month.split("-").map(Number);
+  return m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, "0")}`;
+}
+
+/** Salary still to pay for one employee in one month (same as the Payroll page's Balance). */
+async function balanceFor(employeeId: string, month: string, skipEntryId?: string): Promise<number> {
+  const [user, row, salaries, entries] = await Promise.all([
+    prisma.user.findUnique({ where: { id: employeeId }, select: { baseSalary: true } }),
+    prisma.payroll.findUnique({ where: { month_employeeId: { month, employeeId } } }),
+    salariesForMonth(month, [employeeId]),
+    prisma.payrollEntry.findMany({ where: { month, employeeId, ...(skipEntryId ? { id: { not: skipEntryId } } : {}) }, select: { type: true, amount: true } }),
+  ]);
+  const base = salaries[employeeId] ?? user?.baseSalary ?? 0;
+  const earned = Math.round((base / 30) * (row?.workingDays ?? 30));
+  return entries.reduce((b, e) => (e.type === "BONUS" ? b + e.amount : b - e.amount), earned);
+}
+
 const createEntrySchema = z.object({
   month: z.string(),
   date: z.string(),
@@ -79,6 +98,8 @@ const createEntrySchema = z.object({
 type: z.enum(["PAID", "SHORT", "BONUS"]),
   amount: z.number().int().min(0),
   note: z.string().max(500).optional(),
+  /** Amount is over the balance: save the balance in this month and the rest in next month. */
+  extraToNextMonth: z.boolean().optional(),
 });
 
 // POST /payroll/entries
@@ -87,6 +108,30 @@ router.post(
   requireRole("SUPER_ADMIN"),
   asyncHandler(async (req, res) => {
     const data = createEntrySchema.parse(req.body);
+    // Paid / short can't go over the salary balance — blocked, or the extra moves to next month.
+    if (data.type !== "BONUS") {
+      const balance = Math.max(0, await balanceFor(data.employeeId, data.month));
+      if (data.amount > balance) {
+        if (!data.extraToNextMonth) {
+          throw new ApiError(409, `Amount is more than the balance AED ${balance}`, { balance, extra: data.amount - balance, nextMonth: nextMonth(data.month) });
+        }
+        const next = nextMonth(data.month);
+        const extra = data.amount - balance;
+        const created = await prisma.$transaction([
+          ...(balance > 0
+            ? [prisma.payrollEntry.create({ data: { month: data.month, date: new Date(data.date), employeeId: data.employeeId, type: data.type, amount: balance, note: data.note } })]
+            : []),
+          prisma.payrollEntry.create({
+            data: { month: next, date: new Date(data.date), employeeId: data.employeeId, type: data.type, amount: extra, note: [`EXTRA FROM ${data.month}`, data.note].filter(Boolean).join(" · ") },
+          }),
+        ]);
+        for (const e of created) {
+          await writeAuditLog({ userId: req.user!.sub, action: "PAYROLL_ENTRY_CREATE", entity: "PayrollEntry", entityId: e.id, meta: { month: e.month, amount: e.amount, split: true } });
+        }
+        emitGlobal("payroll:changed", { entries: created });
+        return res.status(201).json(created[0]);
+      }
+    }
     const entry = await prisma.payrollEntry.create({
       data: {
         month: data.month,
@@ -127,6 +172,13 @@ router.put(
     if (!existing) throw new ApiError(404, "Payroll entry not found");
 
     const data = updateEntrySchema.parse(req.body);
+    const type = data.type ?? existing.type;
+    if (type !== "BONUS") {
+      const who = data.employeeId ?? existing.employeeId;
+      const amount = data.amount ?? existing.amount;
+      const balance = Math.max(0, await balanceFor(who, existing.month, existing.id));
+      if (amount > balance) throw new ApiError(409, `Amount is more than the balance AED ${balance}`, { balance, extra: amount - balance });
+    }
     const entry = await prisma.payrollEntry.update({
       where: { id: req.params.id },
       data: {

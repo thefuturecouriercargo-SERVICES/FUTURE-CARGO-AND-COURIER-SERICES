@@ -7,9 +7,9 @@
  */
 export const RELEASE_NOTES = {
   driver: [] as string[],
-  admin: [] as string[],
-  vendor: [
-    "DESKTOP HOME: LIVE FLOW AND DELIVERY STATUS NOW MATCH THE ORDERS PAGE",
-    "ON THE WAY INCLUDES PARCELS STILL PENDING FROM EARLIER DAYS",
+  admin: [
+    "PAYROLL: PAID / SHORT MORE THAN THE BALANCE IS NOT SAVED",
+    "PAYROLL: OPTION TO ADD THE EXTRA AMOUNT TO NEXT MONTH",
   ] as string[],
+  vendor: [] as string[],
 };

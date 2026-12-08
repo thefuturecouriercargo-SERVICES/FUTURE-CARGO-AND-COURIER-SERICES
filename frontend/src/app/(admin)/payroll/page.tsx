@@ -3,12 +3,17 @@
 import { FormEvent, useCallback, useEffect, useState } from "react";
 import AuthGate from "@/components/AuthGate";
 import { useAuth } from "@/context/AuthContext";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, ApiClientError } from "@/lib/api";
 import { revealEditForm } from "@/lib/editForm";
 import { currentMonthStr, fmtNumber, previousMonthStr } from "@/lib/format";
 import { Employee } from "@/types";
 
-import { confirmDialog } from "@/components/ui/Feedback";
+import { confirmDialog, toast } from "@/components/ui/Feedback";
+
+const fmtMonth = (m: string) => {
+  const [y, mo] = m.split("-").map(Number);
+  return new Date(Date.UTC(y, mo - 1, 1)).toLocaleDateString("en-GB", { month: "short", year: "numeric", timeZone: "UTC" }).toUpperCase();
+};
 import { PageSkeleton } from "@/components/ui/Skeleton";
 import EmptyState from "@/components/ui/EmptyState";
 import RowActions from "@/components/ui/RowActions";
@@ -213,22 +218,37 @@ export default function PayrollPage() {
         });
         cancelEditEntry();
       } else {
-        await apiFetch("/payroll/entries", {
-          method: "POST",
-          body: {
-            month,
-            date: new Date().toISOString().slice(0, 10),
-            employeeId: formEmployeeId,
-            type: formType,
-            amount,
-            note: formNote || undefined,
-          },
-        });
+        const body = {
+          month,
+          date: new Date().toISOString().slice(0, 10),
+          employeeId: formEmployeeId,
+          type: formType,
+          amount,
+          note: formNote || undefined,
+        };
+        try {
+          await apiFetch("/payroll/entries", { method: "POST", body });
+        } catch (err) {
+          // More than the balance: nothing is saved unless admin agrees to move the extra to next month.
+          const d = err instanceof ApiClientError && err.status === 409 ? (err.details as { balance: number; extra: number; nextMonth: string } | undefined) : undefined;
+          if (!d) throw err;
+          const ok = await confirmDialog(
+            `AMOUNT IS MORE THAN THE BALANCE (AED ${fmtNumber(d.balance)}). ADD THE EXTRA AED ${fmtNumber(d.extra)} TO ${fmtMonth(d.nextMonth)}?`,
+          );
+          if (!ok) {
+            toast("Not saved", "warning", `Amount is more than the balance AED ${fmtNumber(d.balance)}`);
+            return;
+          }
+          await apiFetch("/payroll/entries", { method: "POST", body: { ...body, extraToNextMonth: true } });
+          toast("Saved", "success", d.balance > 0 ? `AED ${fmtNumber(d.balance)} this month · AED ${fmtNumber(d.extra)} in ${fmtMonth(d.nextMonth)}` : `AED ${fmtNumber(d.extra)} added in ${fmtMonth(d.nextMonth)}`);
+        }
         setFormAmount("");
         setFormNote("");
         setFromReminder(false);
       }
       await load();
+    } catch (err) {
+      toast("Not saved", "error", err instanceof Error ? err.message : String(err));
     } finally {
       setSaving(false);
     }
