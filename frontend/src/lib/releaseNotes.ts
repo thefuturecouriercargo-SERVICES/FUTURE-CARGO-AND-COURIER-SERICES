@@ -7,9 +7,8 @@
  */
 export const RELEASE_NOTES = {
   driver: [] as string[],
-  admin: [
-    "PAYROLL: PAID / SHORT MORE THAN THE BALANCE IS NOT SAVED",
-    "PAYROLL: OPTION TO ADD THE EXTRA AMOUNT TO NEXT MONTH",
+  admin: [] as string[],
+  vendor: [
+    "SAVED PAGE: FIRST SAVED ON TOP, LAST SAVED AT THE BOTTOM",
   ] as string[],
-  vendor: [] as string[],
 };

@@ -80,7 +80,7 @@ function Saved() {
     () =>
       (bookings ?? [])
         .filter((b) => (search ? `${b.cnNo} ${b.vendorRef ?? ""} ${b.customerName} ${b.customerPhone}`.toLowerCase().includes(search) : dubaiDay(b.createdAt) === date))
-        .sort((x, y) => (x.createdAt < y.createdAt ? 1 : -1)), // newest first
+        .sort((x, y) => (x.createdAt < y.createdAt ? -1 : 1)), // first saved on top, last saved at the bottom
     [bookings, search, date]
   );
   // Website vs manual switch — only for vendors that have website orders (INSPIRED, ESCALO).
