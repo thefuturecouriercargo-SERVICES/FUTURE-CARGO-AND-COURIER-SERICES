@@ -269,6 +269,11 @@ function Home() {
         amount: s.liveDeliveredAmount ?? s.deliveredAmount,
       }
     : null;
+  // Desktop dashboard, live flow and status ring use the same carry-forward numbers
+  // as the phone tiles and the Orders page (On the way includes earlier days' pending).
+  const liveSummary = s && live
+    ? { ...s, total: live.out + live.delivered + live.cancelled, pending: live.out, delivered: live.delivered, cancelled: live.cancelled, deliveredAmount: live.amount }
+    : null;
   const tiles =
     s && live
       ? [
@@ -357,7 +362,7 @@ function Home() {
 
           {/* Desktop: big dashboard like the admin one */}
           <div className="hidden lg:block">
-            <VendorDashboard summary={s!} week={day === dubaiToday() ? week : null} />
+            <VendorDashboard summary={liveSummary!} week={day === dubaiToday() ? week : null} />
             <div className="grid grid-cols-3 items-stretch gap-5">
               <div className="col-span-2 flex flex-col gap-5">
                 {week && (
@@ -385,7 +390,7 @@ function Home() {
               <section className="flex flex-col rounded-2xl border border-line bg-white p-5">
                 <h2 className="mb-4 border-b border-line pb-2.5 font-display text-[16px] font-semibold text-navy">Delivery status</h2>
                 <div className="flex flex-1 flex-col justify-center">
-                <DeliveryStatusRing pending={s!.pending} delivered={s!.delivered} transferred={0} cancelled={s!.cancelled} hideTransfer />
+                <DeliveryStatusRing pending={liveSummary!.pending} delivered={liveSummary!.delivered} transferred={0} cancelled={liveSummary!.cancelled} hideTransfer />
                 </div>
               </section>
             </div>

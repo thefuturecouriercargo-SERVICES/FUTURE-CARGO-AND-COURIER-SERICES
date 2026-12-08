@@ -7,9 +7,9 @@
  */
 export const RELEASE_NOTES = {
   driver: [] as string[],
-  admin: [
-    "FUEL & KM REPORT NOW COUNTS EVERY FUEL BILL — DRIVER AND ADMIN ADDED",
-    "KM & FUEL PAGE TOTALS INCLUDE ADMIN-ADDED FUEL TOO",
+  admin: [] as string[],
+  vendor: [
+    "DESKTOP HOME: LIVE FLOW AND DELIVERY STATUS NOW MATCH THE ORDERS PAGE",
+    "ON THE WAY INCLUDES PARCELS STILL PENDING FROM EARLIER DAYS",
   ] as string[],
-  vendor: [] as string[],
 };
