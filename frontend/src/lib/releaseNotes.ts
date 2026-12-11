@@ -7,8 +7,9 @@
  */
 export const RELEASE_NOTES = {
   driver: [] as string[],
-  admin: [] as string[],
-  vendor: [
-    "SAVED PAGE: FIRST SAVED ON TOP, LAST SAVED AT THE BOTTOM",
+  admin: [
+    "BANK STATEMENT: SENDER NAME / REFERENCE NOW DECIDES WHICH RECEIPT GETS EACH LINE",
+    "SAME-AMOUNT RECEIPTS NO LONGER TAKE ANOTHER CUSTOMER'S PAYMENT",
   ] as string[],
+  vendor: [] as string[],
 };

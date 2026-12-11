@@ -374,7 +374,16 @@ const nameHits = (words: string[], text: string, from?: string | null) => {
   return n;
 };
 
-/** Check every receipt that is not RECEIVED yet against all statements from the last 30 days. */
+/**
+ * Check every receipt that is not RECEIVED yet against all statements from the last 30 days.
+ *
+ * Matching is done for all receipts together, best fit first (11 Dec 2026): a bank line whose
+ * sender name or reference fits one receipt goes to that receipt, even if another receipt with
+ * the same amount was added earlier. Before, receipts were matched one by one, oldest first, so an
+ * older AED 120 receipt took Mohammed Suhain's AED 120 line (and another took Harikrishnan's),
+ * leaving their real receipts "not received". A receipt that was matched on amount alone gives its
+ * line back when another receipt's name or reference fits that line.
+ */
 async function matchAll() {
   const statements = await prisma.bankStatement.findMany({ where: { createdAt: { gte: new Date(Date.now() - 30 * DAY) }, state: { not: "FAILED" } }, orderBy: { createdAt: "asc" } });
   if (!statements.length) return { received: 0, notReceived: 0 };
@@ -391,8 +400,32 @@ async function matchAll() {
     if (from && to) ranges.push({ from, to });
   }
   const covered = (day: string) => ranges.some((x) => day >= x.from && day <= x.to);
+  const creditByKey = new Map(credits.map((c) => [c.key, c]));
+  const lineOf = (c: Credit & { key: string }) => `${c.key} | ${c.date ?? ""} · AED ${c.amount} · ${c.description}`.slice(0, 400);
+
+  type R = Awaited<ReturnType<typeof prisma.bankReceipt.findMany>>[number];
+  const dayOf = (r: R) => dateFromRef(r.readRef) ?? sensibleDate(r.readDate, r.createdAt) ?? dubaiDateStr(r.createdAt);
+  /** How well a bank line fits a receipt: reference 100, each name word 10, amount only 0; null = can't be it. */
+  const fit = (r: R, c: Credit, want: number): number | null => {
+    if (Math.abs(c.amount - want) >= 0.5) return null;
+    const t = new Date(dayOf(r)).getTime();
+    if (c.date && (new Date(c.date).getTime() < t - 2 * DAY || new Date(c.date).getTime() > t + 4 * DAY)) return null;
+    const ref = norm(r.readRef);
+    const refHit = ref.length >= 5 && norm(c.description).includes(ref) ? 100 : 0;
+    return refHit + 10 * nameHits(nameWords(r.readFrom), c.description, r.readFrom);
+  };
+  const wantOf = (r: R) => (r.readAmount != null && r.readAmount > 0 ? r.readAmount : r.amount);
+
+  // Receipts already RECEIVED by amount alone (no name / reference fit) — their line can go to a better fit.
+  const receivedAll = await prisma.bankReceipt.findMany({ where: { status: "RECEIVED", matchLine: { not: null }, createdAt: { gte: FROM_TIME } }, orderBy: { createdAt: "asc" } });
+  const weak = receivedAll.filter((r) => {
+    if (r.matchLine!.startsWith("manual")) return false;
+    const c = creditByKey.get(r.matchLine!.split(" | ")[0]);
+    return !!c && (fit(r, c, wantOf(r)) ?? 0) === 0;
+  });
+  const weakIds = new Set(weak.map((r) => r.id));
   // Credits already used by a received receipt can't pay a second one.
-  const used = new Set((await prisma.bankReceipt.findMany({ where: { status: "RECEIVED", matchLine: { not: null } }, select: { matchLine: true } })).map((r) => r.matchLine!.split(" | ")[0]));
+  const used = new Set(receivedAll.filter((r) => !weakIds.has(r.id)).map((r) => r.matchLine!.split(" | ")[0]));
   const open = await prisma.bankReceipt.findMany({ where: { status: { not: "RECEIVED" }, createdAt: { gte: FROM_TIME } }, orderBy: { createdAt: "asc" } });
 
   // Receipts admin marked "not received" by hand stay that way.
@@ -402,10 +435,10 @@ async function matchAll() {
   let received = 0;
   let notReceived = 0;
   // One transfer paying several CNs of the same customer: the CNs share one bank line.
-  const receivedShared = await prisma.bankReceipt.findMany({
-    where: { status: "RECEIVED", matchLine: { not: null }, createdAt: { gte: FROM_TIME } },
-    select: { id: true, orderId: true, hash: true, readRef: true, matchLine: true },
-  });
+  const receivedShared = receivedAll
+    .filter((x) => !weakIds.has(x.id))
+    .map((x) => ({ id: x.id, orderId: x.orderId, hash: x.hash, readRef: x.readRef, matchLine: x.matchLine }));
+  const toMatch: R[] = [];
   for (const r of open) {
     const sharedHit = receivedShared.find((x) => x.orderId !== r.orderId && ((r.hash && x.hash === r.hash) || (norm(r.readRef).length >= 5 && norm(x.readRef) === norm(r.readRef))));
     if (sharedHit && (await receiptGroup(r)).sameCustomer) {
@@ -418,33 +451,52 @@ async function matchAll() {
     // Split payment (2 receipts): each part is matched by its own amount; unread part can't be matched.
     const isSplit = (await prisma.bankReceipt.count({ where: { orderId: r.orderId } })) > 1;
     if (isSplit && !(r.readAmount != null && r.readAmount > 0)) continue;
-    const want = r.readAmount != null && r.readAmount > 0 ? r.readAmount : r.amount;
-    const day = dateFromRef(r.readRef) ?? sensibleDate(r.readDate, r.createdAt) ?? dubaiDateStr(r.createdAt);
-    const t = new Date(day).getTime();
-    const ref = norm(r.readRef);
-    const names = nameWords(r.readFrom);
-    const cands = credits
-      .filter((c) => !used.has(c.key) && Math.abs(c.amount - want) < 0.5)
-      .filter((c) => !c.date || (new Date(c.date).getTime() >= t - 2 * DAY && new Date(c.date).getTime() <= t + 4 * DAY))
-      .sort((a, b) => {
-        const ra = ref.length >= 5 && norm(a.description).includes(ref) ? 0 : 1;
-        const rb = ref.length >= 5 && norm(b.description).includes(ref) ? 0 : 1;
-        if (ra !== rb) return ra - rb;
-        const na = nameHits(names, a.description, r.readFrom);
-        const nb = nameHits(names, b.description, r.readFrom);
-        if (na !== nb) return nb - na;
-        return Math.abs(new Date(a.date ?? day).getTime() - t) - Math.abs(new Date(b.date ?? day).getTime() - t);
-      });
-    const hit = cands[0];
+    toMatch.push(r);
+  }
+
+  // Every possible receipt ↔ line pair, best fit first; then closest date; then the older receipt.
+  const pool = [...toMatch, ...weak];
+  const pairs: { r: R; c: Credit & { key: string }; score: number; gap: number; order: number }[] = [];
+  pool.forEach((r, order) => {
+    const t = new Date(dayOf(r)).getTime();
+    for (const c of credits) {
+      if (used.has(c.key)) continue;
+      const score = fit(r, c, wantOf(r));
+      if (score == null) continue;
+      pairs.push({ r, c, score, gap: Math.abs(new Date(c.date ?? dayOf(r)).getTime() - t), order: weakIds.has(r.id) ? -1 : order });
+    }
+  });
+  // A weak match keeps its own line when nothing fits it better (order -1 = first among equals).
+  pairs.sort((a, b) => b.score - a.score || a.gap - b.gap || a.order - b.order);
+  const got = new Map<string, Credit & { key: string }>();
+  for (const p of pairs) {
+    if (got.has(p.r.id) || used.has(p.c.key)) continue;
+    got.set(p.r.id, p.c);
+    used.add(p.c.key);
+  }
+
+  for (const r of weak) {
+    const c = got.get(r.id);
+    const line = c ? lineOf(c) : null;
+    if (line && line.split(" | ")[0] === r.matchLine!.split(" | ")[0]) continue; // keeps its line
+    if (line) {
+      await prisma.bankReceipt.update({ where: { id: r.id }, data: { checkedAt: new Date(), matchLine: line } });
+      continue;
+    }
+    // Its line went to the receipt it really belongs to.
+    const back = covered(dayOf(r)) ? "NOT_RECEIVED" : "WAITING";
+    await prisma.bankReceipt.update({ where: { id: r.id }, data: { status: back, checkedAt: back === "WAITING" ? null : new Date(), matchLine: null } });
+    await syncOrderConfirmed(r.orderId);
+    if (back === "NOT_RECEIVED") notReceived++;
+  }
+
+  for (const r of toMatch) {
+    const hit = got.get(r.id);
+    const day = dayOf(r);
     if (hit) {
-      used.add(hit.key);
-      await prisma.bankReceipt.update({
-        where: { id: r.id },
-        data: { status: "RECEIVED", checkedAt: new Date(), matchLine: `${hit.key} | ${hit.date ?? ""} · AED ${hit.amount} · ${hit.description}`.slice(0, 400) },
-      });
+      await prisma.bankReceipt.update({ where: { id: r.id }, data: { status: "RECEIVED", checkedAt: new Date(), matchLine: lineOf(hit) } });
       await syncOrderConfirmed(r.orderId);
       await clearFlagIfPaid(r.id);
-      receivedShared.push({ id: r.id, orderId: r.orderId, hash: r.hash, readRef: r.readRef, matchLine: `${hit.key} | ${hit.date ?? ""} · AED ${hit.amount} · ${hit.description}`.slice(0, 400) });
       received++;
     } else if (covered(day)) {
       // A statement covers the receipt's day but the money isn't there.
