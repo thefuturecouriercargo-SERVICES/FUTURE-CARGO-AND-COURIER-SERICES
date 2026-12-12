@@ -190,7 +190,9 @@ export async function readPdfReport(file: File): Promise<ReportRow[]> {
   const pdf = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
   const emirateRe = EMIRATES.map((e) => e.replace(/ /g, "\\s+")).join("|");
   // … <tracking> <destination> <cod> <charge> <cash to return>
-  const rowRe = new RegExp(`(\\d{3,12})\\s+(${emirateRe})\\s+(-?\\d+(?:\\.\\d+)?)\\s+(\\d+(?:\\.\\d+)?)`, "i");
+  // Amounts can carry thousands commas: 47205215 "1,220.00" was skipped and stayed "with agent" (12 Dec 2026).
+  const amt = `-?\\d{1,3}(?:,\\d{3})+(?:\\.\\d+)?|-?\\d+(?:\\.\\d+)?`;
+  const rowRe = new RegExp(`(\\d{3,12})\\s+(${emirateRe})\\s+(${amt})\\s+(${amt})`, "i");
   const out: ReportRow[] = [];
   let section = "";
   const headerDates: string[] = [];
@@ -223,7 +225,7 @@ export async function readPdfReport(file: File): Promise<ReportRow[]> {
       out.push({
         tracking: m[1],
         status: "Delivered",
-        cod: Number(m[3]),
+        cod: Number(m[3].replace(/,/g, "")),
         emirate: m[2].replace(/\s+/g, " "),
         sender: null,
         sheet: section ? `PDF · ${section}` : `PDF p${p}`,
